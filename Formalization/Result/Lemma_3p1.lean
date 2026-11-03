@@ -1,10 +1,14 @@
 module
-public import Formalization.Result.helpers.Lemma_3p1.Machinery
 public import Formalization.Axioms
 public import Formalization.Definition
 public import Mathlib
 
 open Definition
+
+-- Export-only notation: expands to original projections; no new mathematical declarations.
+local notation:max "classMargins(" value ")" => value.1
+local notation:max "robustClassification(" value ")" => value.2.1
+local notation:max "negativeMargins(" value ")" => value.2.2
 
 public section
 
@@ -17,15 +21,15 @@ theorem exact_certification {n c : ℕ} (hn : 0 < n)
     (t : Fin c) (x e : Fin n → ℝ) (he : ∀ j, 0 ≤ e j) :
     let D := robust_classification y t x e
     let B := boxes.B(boxes x e y)
-    let lo := fun i : {i : Fin c // i ≠ t} => sInf ((fun z => D.1 z i) '' B)
-    let hi := fun i : {i : Fin c // i ≠ t} => sSup ((fun z => D.1 z i) '' B)
-    (D.2.1 ↔ {v | ∀ i, lo i ≤ v i ∧ v i ≤ hi i} ⊆ D.2.2) ∧
-    (D.2.1 ↔ ∀ i, hi i < 0) := (by
-  -- formalizer:proof-begin
+    let lo := fun i : {i : Fin c // i ≠ t} => sInf ((fun z => classMargins(D) z i) '' B)
+    let hi := fun i : {i : Fin c // i ≠ t} => sSup ((fun z => classMargins(D) z i) '' B)
+    (robustClassification(D) ↔ {v | ∀ i, lo i ≤ v i ∧ v i ≤ hi i} ⊆ negativeMargins(D)) ∧
+    (robustClassification(D) ↔ ∀ i, hi i < 0) := (by
+  -- HumanLean:proof_begin
   classical
   dsimp only
   let B := boxes.B(boxes x e y)
-  let f := (robust_classification y t x e).1
+  let f := classMargins(robust_classification y t x e)
   let hi := fun i => sSup ((fun z => f z i) '' B)
   let lo := fun i => sInf ((fun z => f z i) '' B)
   -- The full closed box contains its center and is compact, even for zero radii.
@@ -52,7 +56,7 @@ theorem exact_certification {n c : ℕ} (hn : 0 < n)
     csInf_le_csSup (hne i) (hK i).bddBelow (hK i).bddAbove
   -- Unique winning at a maximizing input makes each upper difference bound negative;
   -- conversely every difference lies below that negative upper bound.
-  have hrob : (robust_classification y t x e).2.1 ↔ ∀ i, hi i < 0 := by
+  have hrob : robustClassification(robust_classification y t x e) ↔ ∀ i, hi i < 0 := by
     constructor
     · intro h i
       obtain ⟨z, hz, hzi⟩ := hmax i
@@ -64,13 +68,13 @@ theorem exact_certification {n c : ℕ} (hn : 0 < n)
   -- The upper-endpoint vector belongs to the optimal box. Thus containment in
   -- the negative orthant is equivalent to negativity of all upper endpoints.
   have hbox : ({v | ∀ i, lo i ≤ v i ∧ v i ≤ hi i} ⊆
-      (robust_classification y t x e).2.2) ↔ ∀ i, hi i < 0 := by
+      negativeMargins(robust_classification y t x e)) ↔ ∀ i, hi i < 0 := by
     constructor
     · intro h
       exact h (fun i => ⟨hend i, le_rfl⟩)
     · intro h v hv i
-      exact lt_of_le_of_lt (hv i).2 (h i)
+      exact lt_of_le_of_lt (hv i).right (h i)
   exact ⟨hrob.trans hbox.symm, hrob⟩
-  -- formalizer:proof-end
+  -- HumanLean:proof_end
 )
 end Lemma_3p1

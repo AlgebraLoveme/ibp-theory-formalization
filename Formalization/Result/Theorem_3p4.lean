@@ -20,12 +20,12 @@ theorem non_pi_sign_rectangle (d : Fin 3 → ℕ) (hd : ∀ k, 0 < d k)
     (hneg : linear_network.F(linear_network 2 d W) i j * linear_network.F(linear_network 2 d W) i j' *
       linear_network.F(linear_network 2 d W) i' j * linear_network.F(linear_network 2 d W) i' j' < 0) :
     ¬ propagation_invariance 2 d W := (by
-  -- formalizer:proof-begin
+  -- HumanLean:proof_begin
   intro hpi
   let k : Fin (d 1) := ⟨0, hd 1⟩
   -- Lemma 3.3 gives one weak sign at each position. A nonzero path
   -- then has strictly positive product with its end-to-end sum.
-  have hs := (Lemma_3p3.pi_characterization d hd W).2.mp hpi
+  have hs := (Lemma_3p3.pi_characterization d hd W).right.mp hpi
   have coeff := Machinery.network_product d W
   have aligned (r : Fin (d 2)) (s : Fin (d 0))
       (hn : W 1 r k * W 0 k s ≠ 0) :
@@ -47,16 +47,19 @@ theorem non_pi_sign_rectangle (d : Fin 3 → ℕ) (hd : ∀ k, 0 < d k)
   have hp := mul_pos (mul_pos (mul_pos h₁ h₂) h₃) h₄
   have rearrange :
       (linear_network.F(linear_network 2 d W) i j * (W 1 i k * W 0 k j)) *
-      (linear_network.F(linear_network 2 d W) i j' * (W 1 i k * W 0 k j')) *
-      (linear_network.F(linear_network 2 d W) i' j * (W 1 i' k * W 0 k j)) *
-      (linear_network.F(linear_network 2 d W) i' j' * (W 1 i' k * W 0 k j')) =
-      (linear_network.F(linear_network 2 d W) i j * linear_network.F(linear_network 2 d W) i j' *
-      linear_network.F(linear_network 2 d W) i' j * linear_network.F(linear_network 2 d W) i' j') * q ^ 2 := by
-    dsimp [q]
-    ring
+              (linear_network.F(linear_network 2 d W) i j' * (W 1 i k * W 0 k j')) *
+            (linear_network.F(linear_network 2 d W) i' j * (W 1 i' k * W 0 k j)) *
+          (linear_network.F(linear_network 2 d W) i' j' * (W 1 i' k * W 0 k j')) =
+        (linear_network.F(linear_network 2 d W) i j * linear_network.F(linear_network 2 d W) i j' *
+              linear_network.F(linear_network 2 d W) i' j *
+            linear_network.F(linear_network 2 d W) i' j') *
+          q ^ 2 :=
+      by
+      dsimp [q]
+      ring
   rw [rearrange] at hp
   -- The negative product of end-to-end entries contradicts this positivity.
   exact (not_lt_of_ge (le_of_lt hp)) (mul_neg_of_neg_of_pos hneg hq)
-  -- formalizer:proof-end
+  -- HumanLean:proof_end
 )
 end Theorem_3p4

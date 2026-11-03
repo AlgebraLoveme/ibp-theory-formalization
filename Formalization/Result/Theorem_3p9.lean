@@ -4,8 +4,20 @@ public import Formalization.Axioms
 public import Formalization.Definition
 public import Mathlib
 public import Formalization.Result.Theorem_3p2
+public import Formalization.ReadableNotation
 
 open Definition
+
+-- Export-only notation: expands to original projections; no new mathematical declarations.
+local notation:max "trainingDomain(" value ")" => value.2.1
+open scoped
+  ReadableNotation.modelParameters
+  ReadableNotation.optimalCoefficients
+  ReadableNotation.sampleInput
+  ReadableNotation.sequentialCoefficients
+local notation:max "maxOptimalRowSum(" value ")" => value.2.2
+local notation:max "trainingInput(" value ")" => value.1.1
+local notation:max "trainingLabel(" value ")" => value.1.2
 
 public section
 
@@ -19,14 +31,14 @@ theorem training_increases_tightness (L : ℕ) (d : Fin (L + 1) → ℕ)
       (Σ k : Fin L, Fin (d k.succ) × Fin (d k.castSucc)) → ℝ)
     (θ : EuclideanSpace ℝ
       (Σ k : Fin L, Fin (d k.succ) × Fin (d k.castSucc)))
-    (hdom : (ibp_training_risk L d μ τ θ).2.1)
+    (hdom : trainingDomain(ibp_training_risk L d μ τ θ))
     (c : ℝ) (hc₀ : 0 ≤ c) (hc₁ : c < 1)
     (hgrad : ∀ i j,
-      ‖gradient (fun p => (linear_network L d (fun k r s => p ⟨k,r,s⟩)).2.1 i j) θ‖ /
-        (linear_network L d (fun k r s => θ ⟨k,r,s⟩)).2.1 i j ≤
-      c * (‖gradient (fun p => (linear_network L d (fun k r s => p ⟨k,r,s⟩)).2.2.1 i j) θ‖ /
-        (linear_network L d (fun k r s => θ ⟨k,r,s⟩)).2.2.1 i j)) :
-    let M := (ibp_training_risk L d μ τ θ).2.2
+      ‖gradient (fun p => optimalCoefficients(linear_network L d (fun k r s => p ⟨k,r,s⟩)) i j) θ‖ /
+        optimalCoefficients(linear_network L d (fun k r s => θ ⟨k,r,s⟩)) i j ≤
+      c * (‖gradient (fun p => sequentialCoefficients(linear_network L d (fun k r s => p ⟨k,r,s⟩)) i j) θ‖ /
+        sequentialCoefficients(linear_network L d (fun k r s => θ ⟨k,r,s⟩)) i j)) :
+    let M := maxOptimalRowSum(ibp_training_risk L d μ τ θ)
     (2 * M * c * (1 + c) ≤ 1 - c →
       ∀ e : Fin (d ⟨0, Nat.zero_lt_succ L⟩) → ℝ, (∀ j, 0 ≤ e j) →
         inner ℝ
@@ -34,14 +46,14 @@ theorem training_increases_tightness (L : ℕ) (d : Fin (L + 1) → ℕ)
             ibp_training_risk.risk(ibp_training_risk L d μ τ p) 0) θ)
           (gradient τ θ) ≤ 0) ∧
     (c ≤ (1 + 4 * M)⁻¹ → 2 * M * c * (1 + c) ≤ 1 - c) := (by
-  -- formalizer:proof-begin
+  -- HumanLean:proof_begin
   classical
   let O := fun p : EuclideanSpace ℝ
       (Σ k : Fin L, Fin (d k.succ) × Fin (d k.castSucc)) =>
-    (linear_network L d (fun k r s => p ⟨k,r,s⟩)).2.1
+    optimalCoefficients(linear_network L d (fun k r s => p ⟨k,r,s⟩))
   let Q := fun p : EuclideanSpace ℝ
       (Σ k : Fin L, Fin (d k.succ) × Fin (d k.castSucc)) =>
-    (linear_network L d (fun k r s => p ⟨k,r,s⟩)).2.2.1
+    sequentialCoefficients(linear_network L d (fun k r s => p ⟨k,r,s⟩))
   obtain ⟨hL, hd, hμ, hx, hO, hQ, hQpos, s, hs, hθs, hτ, hhom⟩ := hdom
   change DifferentiableAt ℝ O θ at hO
   change DifferentiableAt ℝ Q θ at hQ
@@ -52,19 +64,19 @@ theorem training_increases_tightness (L : ℕ) (d : Fin (L + 1) → ℕ)
     let i : Fin (d (Fin.last L)) := ⟨0, hd _⟩
     apply le_csSup_of_le (Set.finite_range _).bddAbove (Set.mem_range_self i)
     exact Finset.sum_nonneg fun j _ =>
-      le_of_lt (by rw [(hhom θ hθs).2 i j]; exact mul_pos (hhom θ hθs).1 (hQpos i j))
+      le_of_lt (by rw [(hhom θ hθs).right i j]; exact mul_pos (hhom θ hθs).left (hQpos i j))
   constructor
   · intro hnum e he
     -- Appendix, homogeneous identity: O = τQ holds on an open neighborhood,
     -- so it may be differentiated at θ; both matrices have positive entries.
     have hτθ := hτ.differentiableAt (hs.mem_nhds hθs)
-    have hτpos := (hhom θ hθs).1
+    have hτpos := (hhom θ hθs).left
     let v := gradient τ θ
     let α := fun i j => (O θ i j)⁻¹ • gradient (fun p => O p i j) θ
     let β := fun i j => (Q θ i j)⁻¹ • gradient (fun p => Q p i j) θ
     have hOpos : ∀ i j, 0 < O θ i j := by
       intro i j
-      rw [(hhom θ hθs).2 i j]
+      rw [(hhom θ hθs).right i j]
       exact mul_pos hτpos (hQpos i j)
     have hidentity : ∀ i j, α i j - β i j = (τ θ)⁻¹ • v := by
       intro i j
@@ -72,7 +84,7 @@ theorem training_increases_tightness (L : ℕ) (d : Fin (L + 1) → ℕ)
         (differentiableAt_pi.mp (differentiableAt_pi.mp hQ i) j) hτθ
         _ (hQpos i j) hτpos
       filter_upwards [hs.mem_nhds hθs] with p hp
-      exact (hhom p hp).2 i j
+      exact (hhom p hp).right i j
     have hnorm : ∀ i j, ‖α i j‖ ≤ c * ‖β i j‖ := by
       intro i j
       simpa only [α, β, norm_smul, Real.norm_eq_abs, abs_inv,
@@ -83,7 +95,7 @@ theorem training_increases_tightness (L : ℕ) (d : Fin (L + 1) → ℕ)
     have hnormα : ∀ i j, ‖α i j‖ ≤ c / (1 - c) * ‖(τ θ)⁻¹ • v‖ := by
       intro i j
       have h := (Machinery.relative_norm_bounds
-        (α i j) (β i j) hc₀ hc₁ (hnorm i j)).1
+        (α i j) (β i j) hc₀ hc₁ (hnorm i j)).left
       rwa [hidentity i j] at h
     have hinnerβ : ∀ i j, ‖(τ θ)⁻¹ • v‖ ^ 2 / (1 + c) ≤
         -inner ℝ (β i j) ((τ θ)⁻¹ • v) := by
@@ -147,8 +159,8 @@ theorem training_increases_tightness (L : ℕ) (d : Fin (L + 1) → ℕ)
         inner ℝ (gradient (fun p => (F p).mulVec x i) θ) v -
           inner ℝ (gradient (fun p => (F p).mulVec x k) θ) v ≤ lam := by
       intro x hxb i k
-      have hi := (abs_le.mp (hlogit x hxb i)).2
-      have hk := (abs_le.mp (hlogit x hxb k)).1
+      have hi := (abs_le.mp (hlogit x hxb i)).right
+      have hk := (abs_le.mp (hlogit x hxb k)).left
       linarith
     -- Theorem 3.2 identifies the propagated radius as ρ=Qe. Nonnegative
     -- input radii preserve the entrywise contraction under finite summation.
@@ -173,8 +185,8 @@ theorem training_increases_tightness (L : ℕ) (d : Fin (L + 1) → ℕ)
     let r := fun (y : Fin (d (Fin.last L))) p i =>
       if i = y then (0 : ℝ) else ρ p i + ρ p y
     let δ := fun p (xy : (Fin (d ⟨0, Nat.zero_lt_succ L⟩) → ℝ) × Fin (d (Fin.last L))) =>
-      Real.log (∑ i, Real.exp (z xy.1 xy.2 p i + r xy.2 p i)) -
-        Real.log (∑ i, Real.exp (z xy.1 xy.2 p i))
+      Real.log (∑ i, Real.exp (z sampleInput(xy) sampleLabel(xy) p i + r sampleLabel(xy) p i)) -
+        Real.log (∑ i, Real.exp (z sampleInput(xy) sampleLabel(xy) p i))
     have hfrow : ∀ x i, DifferentiableAt ℝ (fun p => (F p).mulVec x i) θ := by
       intro x i
       change DifferentiableAt ℝ (fun p => ∑ j, F p i j * x j) θ
@@ -214,78 +226,120 @@ theorem training_increases_tightness (L : ℕ) (d : Fin (L + 1) → ℕ)
         (hfrow x i) (hfrow x y) v
     -- For each sample use the margins z_i=f_i-f_y and r_i=ρ_i+ρ_y,
     -- setting r_y=0. Differentiation gives (p₁-p₀)·D_vz+p₁·D_vr.
-    have hpoint : ∀ xy, (∀ j, |xy.1 j| ≤ 1) →
+    have hpoint : ∀ xy, (∀ j, |sampleInput(xy) j| ≤ 1) →
         inner ℝ (gradient (fun p => δ p xy) θ) v ≤ 0 := by
       intro xy hxb
       change inner ℝ (gradient (fun p =>
-        Real.log (∑ i, Real.exp (z xy.1 xy.2 p i + r xy.2 p i)) -
-          Real.log (∑ i, Real.exp (z xy.1 xy.2 p i))) θ) v ≤ 0
+        Real.log (∑ i, Real.exp (z sampleInput(xy) sampleLabel(xy) p i + r sampleLabel(xy) p i)) -
+          Real.log (∑ i, Real.exp (z sampleInput(xy) sampleLabel(xy) p i))) θ) v ≤ 0
       rw [Machinery.logsumexp_difference_directional
-        (z xy.1 xy.2) (r xy.2) θ v (hzdiff xy.1 xy.2) (hrdiff xy.2)]
+            (z sampleInput(xy) sampleLabel(xy)) (r sampleLabel(xy)) θ v
+            (hzdiff sampleInput(xy) sampleLabel(xy)) (hrdiff sampleLabel(xy))]
+          -- The softmax covariance is bounded by range(D_vz)·p_t·r.
+                -- Its endpoint comparison gives (p₁-p₀)·D_vz ≤ lam·Δ;
+                -- nonnegative variance gives Δ≤p₁·r, and radius contraction finishes.
+
       -- The softmax covariance is bounded by range(D_vz)·p_t·r.
       -- Its endpoint comparison gives (p₁-p₀)·D_vz ≤ lam·Δ;
       -- nonnegative variance gives Δ≤p₁·r, and radius contraction finishes.
       apply Machinery.softmax_loss_directional_nonpos
-        _ _ _ _ hlam (hrpos xy.2) _ (hdr xy.2)
+        _ _ _ _ hlam (hrpos sampleLabel(xy)) _ (hdr sampleLabel(xy))
       intro i k
-      rw [hdz xy.1 xy.2 i, hdz xy.1 xy.2 k]
-      linarith [hosc xy.1 hxb i k]
+      rw [hdz sampleInput(xy) sampleLabel(xy) i, hdz sampleInput(xy) sampleLabel(xy) k]
+      linarith [hosc sampleInput(xy) hxb i k]
     have hδdiff : ∀ xy, DifferentiableAt ℝ (fun p => δ p xy) θ := by
       intro xy
       exact (Machinery.logsumexp_differentiable
-        _ θ (fun i => (hzdiff xy.1 xy.2 i).fun_add (hrdiff xy.2 i))).fun_sub
+        _ θ (fun i => (hzdiff sampleInput(xy) sampleLabel(xy) i).fun_add (hrdiff sampleLabel(xy) i))).fun_sub
         (Machinery.logsumexp_differentiable
-          _ θ (hzdiff xy.1 xy.2))
-    have hδformula : ∀ p xy, δ p xy =
-        Real.log (1 + ∑ i ∈ Finset.univ.erase xy.2,
-          Real.exp ((F p).mulVec xy.1 i - (F p).mulVec xy.1 xy.2 + ρ p i + ρ p xy.2)) -
-        Real.log (1 + ∑ i ∈ Finset.univ.erase xy.2,
-          Real.exp ((F p).mulVec xy.1 i - (F p).mulVec xy.1 xy.2)) := by
-      intro p xy
-      dsimp only [δ, z, r]
-      rw [Machinery.full_sum_cross_entropy
-        ((F p).mulVec xy.1) (ρ p) xy.2]
-      have hn := Machinery.full_sum_cross_entropy
-        ((F p).mulVec xy.1) (fun _ => 0) xy.2
-      simp only [add_zero, ite_self] at hn
-      rw [hn]
+          _ θ (hzdiff sampleInput(xy) sampleLabel(xy)))
+    have hδformula :
+        ∀ p xy,
+          δ p xy =
+            Real.log
+                (1 +
+                  ∑ i ∈ Finset.univ.erase sampleLabel(xy),
+                    Real.exp
+                      ((F p).mulVec sampleInput(xy) i - (F p).mulVec sampleInput(xy) sampleLabel(xy) +
+                          ρ p i +
+                        ρ p sampleLabel(xy))) -
+              Real.log
+                (1 +
+                  ∑ i ∈ Finset.univ.erase sampleLabel(xy),
+                    Real.exp
+                      ((F p).mulVec sampleInput(xy) i - (F p).mulVec sampleInput(xy) sampleLabel(xy))) :=
+        by
+        intro p xy
+        dsimp only [δ, z, r]
+        rw [Machinery.full_sum_cross_entropy
+            ((F p).mulVec sampleInput(xy)) (ρ p) sampleLabel(xy)]
+        have hn :=
+          Machinery.full_sum_cross_entropy
+            ((F p).mulVec sampleInput(xy)) (fun _ => 0) sampleLabel(xy)
+        simp only [add_zero, ite_self] at hn
+        rw [hn]
     have hae : ∀ᵐ xy ∂μ, inner ℝ (gradient (fun p => δ p xy) θ) v ≤ 0 :=
       hx.mono (fun xy hxb => hpoint xy hxb)
     letI : IsProbabilityMeasure μ := hμ
     let loss := fun (b : Fin (d ⟨0, Nat.zero_lt_succ L⟩) → ℝ) p
         (xy : (Fin (d ⟨0, Nat.zero_lt_succ L⟩) → ℝ) × Fin (d (Fin.last L))) =>
-      Real.log (∑ i, Real.exp ((F p).mulVec xy.1 i - (F p).mulVec xy.1 xy.2 +
-        if i = xy.2 then 0 else (Q p).mulVec b i + (Q p).mulVec b xy.2))
+      Real.log (∑ i, Real.exp ((F p).mulVec sampleInput(xy) i - (F p).mulVec sampleInput(xy) sampleLabel(xy) +
+        if i = sampleLabel(xy) then 0 else (Q p).mulVec b i + (Q p).mulVec b sampleLabel(xy)))
     have hδeq : δ = fun p xy => loss e p xy - loss 0 p xy := by
       funext p xy
       simp only [δ, loss, z, r, ρ, Matrix.mulVec_zero, Pi.zero_apply, add_zero, ite_self]
     have hQc : Continuous Q :=
       Machinery.network_radius_continuous L d
-    have hlc : ∀ b, Continuous (fun a :
-        ((Fin (d ⟨0, Nat.zero_lt_succ L⟩) → ℝ) × Fin (d (Fin.last L))) ×
-          EuclideanSpace ℝ (Σ k : Fin L, Fin (d k.succ) × Fin (d k.castSucc)) =>
-        loss b a.2 a.1) := by
-      intro b
-      apply Machinery.continuous_box_loss
-        (fun a : ((Fin (d ⟨0, Nat.zero_lt_succ L⟩) → ℝ) × Fin (d (Fin.last L))) × EuclideanSpace ℝ (Σ k : Fin L, Fin (d k.succ) × Fin (d k.castSucc)) => (F a.2).mulVec a.1.1)
-        (fun a => (Q a.2).mulVec b) (fun a => a.1.2)
-      · intro i
-        change Continuous (fun a : ((Fin (d ⟨0, Nat.zero_lt_succ L⟩) → ℝ) × Fin (d (Fin.last L))) × EuclideanSpace ℝ (Σ k : Fin L, Fin (d k.succ) × Fin (d k.castSucc)) => ∑ j, F a.2 i j * a.1.1 j)
-        apply continuous_finset_sum
-        intro j hj
-        exact (((continuous_apply j).comp ((continuous_apply i).comp hF.continuous)).comp continuous_snd).mul
-          ((continuous_apply j).comp (continuous_fst.comp continuous_fst))
-      · intro i
-        change Continuous (fun a : ((Fin (d ⟨0, Nat.zero_lt_succ L⟩) → ℝ) × Fin (d (Fin.last L))) × EuclideanSpace ℝ (Σ k : Fin L, Fin (d k.succ) × Fin (d k.castSucc)) => ∑ j, Q a.2 i j * b j)
-        apply continuous_finset_sum
-        intro j hj
-        exact (((continuous_apply j).comp ((continuous_apply i).comp hQc)).comp continuous_snd).mul_const _
-      · exact continuous_snd.comp continuous_fst
-    have hδc : Continuous (fun a :
-        ((Fin (d ⟨0, Nat.zero_lt_succ L⟩) → ℝ) × Fin (d (Fin.last L))) ×
-          EuclideanSpace ℝ (Σ k : Fin L, Fin (d k.succ) × Fin (d k.castSucc)) => δ a.2 a.1) := by
-      rw [hδeq]
-      exact (hlc e).sub (hlc 0)
+    have hlc :
+        ∀ b,
+          Continuous
+            (fun a :
+                ((Fin (d ⟨0, Nat.zero_lt_succ L⟩) → ℝ) × Fin (d (Fin.last L))) ×
+                  EuclideanSpace ℝ (Σ k : Fin L, Fin (d k.succ) × Fin (d k.castSucc)) =>
+              loss b modelParameters(a) trainingSample(a)) :=
+        by
+        intro b
+        apply
+          Machinery.continuous_box_loss
+            (fun a :
+                ((Fin (d ⟨0, Nat.zero_lt_succ L⟩) → ℝ) × Fin (d (Fin.last L))) ×
+                  EuclideanSpace ℝ (Σ k : Fin L, Fin (d k.succ) × Fin (d k.castSucc)) =>
+              (F modelParameters(a)).mulVec trainingInput(a))
+            (fun a => (Q modelParameters(a)).mulVec b) (fun a => trainingLabel(a))
+        · intro i
+          change
+            Continuous
+              (fun a :
+                  ((Fin (d ⟨0, Nat.zero_lt_succ L⟩) → ℝ) × Fin (d (Fin.last L))) ×
+                    EuclideanSpace ℝ (Σ k : Fin L, Fin (d k.succ) × Fin (d k.castSucc)) =>
+                ∑ j, F modelParameters(a) i j * trainingInput(a) j)
+          apply continuous_finset_sum
+          intro j hj
+          exact
+            (((continuous_apply j).comp ((continuous_apply i).comp hF.continuous)).comp
+                  continuous_snd).mul
+              ((continuous_apply j).comp (continuous_fst.comp continuous_fst))
+        · intro i
+          change
+            Continuous
+              (fun a :
+                  ((Fin (d ⟨0, Nat.zero_lt_succ L⟩) → ℝ) × Fin (d (Fin.last L))) ×
+                    EuclideanSpace ℝ (Σ k : Fin L, Fin (d k.succ) × Fin (d k.castSucc)) =>
+                ∑ j, Q modelParameters(a) i j * b j)
+          apply continuous_finset_sum
+          intro j hj
+          exact
+            (((continuous_apply j).comp ((continuous_apply i).comp hQc)).comp continuous_snd).mul_const _
+        · exact continuous_snd.comp continuous_fst
+    have hδc :
+        Continuous
+          (fun a :
+              ((Fin (d ⟨0, Nat.zero_lt_succ L⟩) → ℝ) × Fin (d (Fin.last L))) ×
+                EuclideanSpace ℝ (Σ k : Fin L, Fin (d k.succ) × Fin (d k.castSucc)) =>
+            δ modelParameters(a) trainingSample(a)) :=
+        by
+        rw [hδeq]
+        exact (hlc e).sub (hlc 0)
     let K := Metric.closedBall (0 : Fin (d ⟨0, Nat.zero_lt_succ L⟩) → ℝ) 1 ×ˢ
       (Set.univ : Set (Fin (d (Fin.last L))))
     have hK : IsCompact K := (isCompact_closedBall _ _).prod isCompact_univ
@@ -328,24 +382,24 @@ theorem training_increases_tightness (L : ℕ) (d : Fin (L + 1) → ℕ)
     have hbound : ∀ xy ∈ K, ∀ p ∈ U,
         ‖δ p xy - δ θ xy‖ ≤ (4 * CF * N + 2 * CQ * S) * ‖p - θ‖ := by
       intro xy hxy p hp
-      have hxnorm : ‖xy.1‖ ≤ 1 := by
-        have hh := hxy.1
+      have hxnorm : ‖sampleInput(xy)‖ ≤ 1 := by
+        have hh := hxy.left
         rwa [Metric.mem_closedBall, dist_zero_right] at hh
-      have hsum : (∑ j, |xy.1 j|) ≤ N := by
+      have hsum : (∑ j, |sampleInput(xy) j|) ≤ N := by
         calc
           _ ≤ ∑ j : Fin (d ⟨0, Nat.zero_lt_succ L⟩), (1 : ℝ) :=
-            Finset.sum_le_sum fun j _ => (norm_le_pi_norm xy.1 j).trans hxnorm
+            Finset.sum_le_sum fun j _ => (norm_le_pi_norm sampleInput(xy) j).trans hxnorm
           _ = N := by
             simp [N]
             exact Fintype.card_fin _
-      have hfx : ∀ i, |(F p).mulVec xy.1 i - (F θ).mulVec xy.1 i| ≤ CF * N * ‖p - θ‖ := by
+      have hfx : ∀ i, |(F p).mulVec sampleInput(xy) i - (F θ).mulVec sampleInput(xy) i| ≤ CF * N * ‖p - θ‖ := by
         intro i
         calc
-          _ ≤ ‖FF p - FF θ‖ * ∑ j, |xy.1 j| :=
+          _ ≤ ‖FF p - FF θ‖ * ∑ j, |sampleInput(xy) j| :=
             Machinery.matrix_row_sub_norm_bound
-              (FF p) (FF θ) xy.1 i
+              (FF p) (FF θ) sampleInput(xy) i
           _ ≤ (CF * ‖p - θ‖) * N :=
-            mul_le_mul hp.1 hsum (Finset.sum_nonneg fun j _ => abs_nonneg _) (by positivity)
+            mul_le_mul hp.left hsum (Finset.sum_nonneg fun j _ => abs_nonneg _) (by positivity)
           _ = _ := by ring
       have hrx : ∀ i, |ρ p i - ρ θ i| ≤ CQ * S * ‖p - θ‖ := by
         intro i
@@ -353,15 +407,16 @@ theorem training_increases_tightness (L : ℕ) (d : Fin (L + 1) → ℕ)
           _ ≤ ‖QQ p - QQ θ‖ * S :=
             Machinery.matrix_row_sub_norm_bound
               (QQ p) (QQ θ) e i
-          _ ≤ (CQ * ‖p - θ‖) * S := mul_le_mul_of_nonneg_right hp.2 hS
+          _ ≤ (CQ * ‖p - θ‖) * S := mul_le_mul_of_nonneg_right hp.right hS
           _ = _ := by ring
       have he := Machinery.box_loss_change_bound
-        ((F p).mulVec xy.1) ((F θ).mulVec xy.1) (ρ p) (ρ θ) xy.2 hfx hrx
+        ((F p).mulVec sampleInput(xy)) ((F θ).mulVec sampleInput(xy)) (ρ p) (ρ θ) sampleLabel(xy) hfx hrx
       change |loss e p xy - loss e θ xy| ≤
         2 * (CF * N * ‖p - θ‖) + 2 * (CQ * S * ‖p - θ‖) at he
-      have hz := Machinery.box_loss_change_bound
-        ((F p).mulVec xy.1) ((F θ).mulVec xy.1) (fun _ => 0) (fun _ => 0) xy.2 hfx
-        (show ∀ i, |(0 : ℝ) - 0| ≤ 0 by simp)
+      have hz :=
+          Machinery.box_loss_change_bound
+            ((F p).mulVec sampleInput(xy)) ((F θ).mulVec sampleInput(xy)) (fun _ => 0) (fun _ => 0)
+            sampleLabel(xy) hfx (show ∀ i, |(0 : ℝ) - 0| ≤ 0 by simp)
       have hz' : |loss 0 p xy - loss 0 θ xy| ≤ 2 * (CF * N * ‖p - θ‖) := by
         simpa only [loss, Matrix.mulVec_zero, Pi.zero_apply, sub_self, add_zero, ite_self, mul_zero] using hz
       rw [hδeq, Real.norm_eq_abs]
@@ -378,6 +433,6 @@ theorem training_increases_tightness (L : ℕ) (d : Fin (L + 1) → ℕ)
     -- The last step of Theorem 3.9: 2Mc(1+c) ≤ 4Mc ≤ 1-c.
     exact Machinery.sufficient_numeric_bound
       hM hc₀ hc₁ hbound
-  -- formalizer:proof-end
+  -- HumanLean:proof_end
 )
 end Theorem_3p9

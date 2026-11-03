@@ -8,7 +8,7 @@ public section
 
 namespace Lemma_3p7.Machinery
 
--- formalizer:machinery-begin
+-- HumanLean:machinery_begin
 lemma gaussian_standardized {Ω : Type*} [MeasurableSpace Ω]
     (μ : MeasureTheory.Measure Ω) [MeasureTheory.IsProbabilityMeasure μ]
     (X : Ω → ℝ) (σ : NNReal) (hσ : 0 < σ)
@@ -35,14 +35,14 @@ lemma gaussian_abs_moment {Ω : Type*} [MeasurableSpace Ω]
   have hs : (σ : ℝ) ≠ 0 := ne_of_gt (by exact_mod_cast hσ)
   have hZ := gaussian_standardized μ X σ hσ hX
   have hm := (Axioms.external_gaussian_moments μ 1 (fun _ => fun ω => (σ : ℝ)⁻¹ * X ω)
-    (fun _ => hZ) ProbabilityTheory.iIndepFun.of_subsingleton).1 0
+    (fun _ => hZ) ProbabilityTheory.iIndepFun.of_subsingleton).left 0
   have heq : (fun ω => |X ω|) =
       (fun ω => (σ : ℝ) * |(σ : ℝ)⁻¹ * X ω|) := by
     funext ω
     rw [abs_mul, abs_inv, abs_of_nonneg σ.coe_nonneg]
     field_simp [hs]
   rw [heq]
-  exact ⟨hm.1.const_mul _, by rw [MeasureTheory.integral_const_mul, hm.2.2.2.1]⟩
+  exact ⟨hm.left.const_mul _, by rw [MeasureTheory.integral_const_mul, hm.right.right.right.left]⟩
 
 lemma linear_abs_moment {Ω : Type*} [MeasurableSpace Ω]
     (μ : MeasureTheory.Measure Ω) [MeasureTheory.IsProbabilityMeasure μ]
@@ -70,7 +70,7 @@ lemma linear_abs_moment {Ω : Type*} [MeasurableSpace Ω]
   have hσ : 0 < NNReal.sqrt v := by
     apply NNReal.sqrt_pos.2
     exact_mod_cast (hv.symm ▸ hpos)
-  have hlaw := (Axioms.external_gaussian_moments μ n Z hZ hInd).2.1 a
+  have hlaw := (Axioms.external_gaussian_moments μ n Z hZ hInd).right.left a
   have hm := gaussian_abs_moment μ (fun ω => ∑ j, a j * Z j ω)
     (NNReal.sqrt v) hσ (by simpa only [NNReal.sq_sqrt] using hlaw)
   simpa only [Real.coe_sqrt, hv] using hm
@@ -133,10 +133,10 @@ lemma normal_dot_abs_mean {Ω : Type*} [MeasurableSpace Ω]
       (fun p : (Fin n → ℝ) × (Fin n → ℝ) => |∑ j, p.1 j * p.2 j|) by fun_prop)
   have hxint (j : Fin n) : MeasureTheory.Integrable (X j) μ := by
     apply (MeasureTheory.integrable_norm_iff (hX j).aemeasurable.aestronglyMeasurable).mp
-    simpa only [Real.norm_eq_abs] using (mx.1 j).1
+    simpa only [Real.norm_eq_abs] using (mx.left j).left
   have hyint (j : Fin n) : MeasureTheory.Integrable (Y j) μ := by
     apply (MeasureTheory.integrable_norm_iff (hY j).aemeasurable.aestronglyMeasurable).mp
-    simpa only [Real.norm_eq_abs] using (my.1 j).1
+    simpa only [Real.norm_eq_abs] using (my.left j).left
   have hp : MeasureTheory.Integrable
       (fun ω : Ω × Ω => |∑ j, X j ω.1 * Y j ω.2|) (μ.prod μ) :=
     (MeasureTheory.integrable_finset_sum Finset.univ
@@ -149,11 +149,11 @@ lemma normal_dot_abs_mean {Ω : Type*} [MeasurableSpace Ω]
     _ = ∫ ω, ∫ η, |∑ j, X j ω * Y j η| ∂μ ∂μ := MeasureTheory.integral_prod _ hp
     _ = ∫ ω, Real.sqrt (∑ j, X j ω ^ 2) * Real.sqrt (2 / Real.pi) ∂μ := by
       apply MeasureTheory.integral_congr_ae
-      exact Filter.Eventually.of_forall (fun ω => (linear_abs_moment μ n Y hY hiY (fun j => X j ω)).2)
+      exact Filter.Eventually.of_forall (fun ω => (linear_abs_moment μ n Y hY hiY (fun j => X j ω)).right)
     _ = _ := by
-      rw [MeasureTheory.integral_mul_const, mx.2.2.2.2.2]
+      rw [MeasureTheory.integral_mul_const, mx.right.right.right.right.right]
       simp [Nat.ne_of_gt hn]
 
--- formalizer:machinery-end
+-- HumanLean:machinery_end
 
 end Lemma_3p7.Machinery

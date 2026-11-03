@@ -4,8 +4,19 @@ public import Formalization.Axioms
 public import Formalization.Definition
 public import Mathlib
 public import Formalization.Result.Lemma_3p7
+public import Formalization.ReadableNotation
 
 open Axioms Definition
+
+-- Export-only notation: expands to original projections; no new mathematical declarations.
+open scoped
+  ReadableNotation.gaussianWeightConditions
+  ReadableNotation.radiusRates
+  ReadableNotation.weightLayer
+local notation:max "inputLawConditions(" value ")" => value.2
+local notation:max "reluDomain(" value ")" => value.1
+local notation:max "sequentialRate(" value ")" => value.2
+local notation:max "optimalRate(" value ")" => value.1
 
 public section
 
@@ -20,28 +31,28 @@ theorem relu_initialization {Ω : Type*} [MeasurableSpace Ω]
     (W : ∀ n : ℕ, Ω → ∀ k : Fin 2,
       Matrix (Fin (![d₀,n+1,d₂] k.succ)) (Fin (![d₀,n+1,d₂] k.castSucc)) ℝ)
     (hinit : ∀ n,
-      (gaussian_initialization μ 2 ![d₀,n+1,d₂] σ (W n) X).1 ∧
-      (gaussian_initialization μ 2 ![d₀,n+1,d₂] σ (W n) X).2)
+      gaussianWeightConditions(gaussian_initialization μ 2 ![d₀,n+1,d₂] σ (W n) X) ∧
+      inputLawConditions(gaussian_initialization μ 2 ![d₀,n+1,d₂] σ (W n) X))
     (i : Fin d₂) :
     let rates := fun n ω =>
-      (relu_local_radii 2 ![d₀,n+1,d₂] (W n ω) (fun _ => 0) (X ω)).2.2.2.1
+      radiusRates(relu_local_radii 2 ![d₀,n+1,d₂] (W n ω) (fun _ => 0) (X ω))
     let t := fun n : ℕ => Real.sqrt Real.pi * Real.Gamma (((n : ℝ) + 1) / 2) /
       ((n : ℝ) * Real.Gamma ((n : ℝ) / 2))
     (∀ n, ∀ᵐ ω ∂μ,
-      (relu_local_radii 2 ![d₀,n+1,d₂] (W n ω) (fun _ => 0) (X ω)).1) ∧
-    (∀ n, 0 < ∫ ω, (rates n ω).2 i ∂μ) ∧
+      reluDomain(relu_local_radii 2 ![d₀,n+1,d₂] (W n ω) (fun _ => 0) (X ω))) ∧
+    (∀ n, 0 < ∫ ω, sequentialRate(rates n ω) i ∂μ) ∧
     Tendsto
-      (fun n => ((∫ ω, (rates n ω).1 i ∂μ) / (∫ ω, (rates n ω).2 i ∂μ)) /
+      (fun n => ((∫ ω, optimalRate(rates n ω) i ∂μ) / (∫ ω, sequentialRate(rates n ω) i ∂μ)) /
         (Real.sqrt 2 * t (n + 1)))
       atTop (nhds 1) := (by
-  -- formalizer:proof-begin
+  -- HumanLean:proof_begin
   classical
   dsimp only
   have hdomain (n : ℕ) : ∀ᵐ ω ∂μ,
-      (relu_local_radii 2 ![d₀,n+1,d₂] (W n ω) (fun _ => 0) (X ω)).1 := by
-    rcases (hinit n).1 with ⟨hprob, hL, hd, hσ, hInd, hLaw⟩
+      reluDomain(relu_local_radii 2 ![d₀,n+1,d₂] (W n ω) (fun _ => 0) (X ω)) := by
+    rcases (hinit n).left with ⟨hprob, hL, hd, hσ, hInd, hLaw⟩
     letI := hprob
-    rcases (hinit n).2 with ⟨hX, hXW, _, hXzero⟩
+    rcases (hinit n).right with ⟨hX, hXW, _, hXzero⟩
     have hXne : ∀ᵐ ω ∂μ, X ω ≠ 0 := by
       simpa only [ae_iff, not_not] using hXzero
     -- Appendix A: conditioning on nonzero X makes each Gaussian row's
@@ -90,13 +101,13 @@ theorem relu_initialization {Ω : Type*} [MeasurableSpace Ω]
       let C : Matrix (Fin (n+1)) (Fin d₀) ℝ := fun k j =>
         (if 0 < (W n ω 0).mulVec (X ω) k then 1 else 0) * W n ω 0 k j
       let B : Matrix (Fin d₂) (Fin (n+1)) ℝ := W n ω 1
-      (relu_local_radii 2 ![d₀,n+1,d₂] (W n ω) (fun _ => 0) (X ω)).2.2.2.1 =
+      radiusRates(relu_local_radii 2 ![d₀,n+1,d₂] (W n ω) (fun _ => 0) (X ω)) =
         (((B * C).map abs).mulVec (fun _ => 1),
           (B.map abs).mulVec ((C.map abs).mulVec (fun _ => 1))) := by
     filter_upwards [hdomain n] with ω hω
     apply Machinery.relu_local_rates
     intro k
-    have hk := hω.2.2 0 (by norm_num) k
+    have hk := hω.right.right 0 (by norm_num) k
     change (W n ω 0).mulVec (X ω) k + 0 ≠ 0 at hk
     simpa only [add_zero] using hk
   -- Row reversal flips the activation but preserves the absolute path
@@ -108,9 +119,9 @@ theorem relu_initialization {Ω : Type*} [MeasurableSpace Ω]
       (∫ ω, if 0 < (W n ω 0).mulVec (X ω) k then
         |W n ω 1 i k| * |W n ω 0 k j| else 0 ∂μ) =
         (σ 1 : ℝ) * (σ 0 : ℝ) / Real.pi := by
-    rcases (hinit n).1 with ⟨hprob, _, _, hσ, hInd, hLaw⟩
+    rcases (hinit n).left with ⟨hprob, _, _, hσ, hInd, hLaw⟩
     letI := hprob
-    rcases (hinit n).2 with ⟨hX, hXW, _, hXzero⟩
+    rcases (hinit n).right with ⟨hX, hXW, _, hXzero⟩
     let Z : (Σ l : Fin 2, Fin (![d₀,n+1,d₂] l.succ) ×
         Fin (![d₀,n+1,d₂] l.castSucc)) → Ω → ℝ :=
       fun p ω => (σ p.1 : ℝ)⁻¹ * W n ω p.1 p.2.1 p.2.2
@@ -118,7 +129,7 @@ theorem relu_initialization {Ω : Type*} [MeasurableSpace Ω]
       Lemma_3p7.Machinery.gaussian_standardized
         μ _ (σ p.1) (hσ p.1) (hLaw p)
     have hiZ : iIndepFun Z μ := hInd.comp
-      (fun p z => (σ p.1 : ℝ)⁻¹ * z) (fun _ => by fun_prop)
+      (fun p z => (σ weightLayer(p) : ℝ)⁻¹ * z) (fun _ => by fun_prop)
     have hirow : iIndepFun (fun j : Fin d₀ => Z ⟨0,k,j⟩) μ :=
       hiZ.precomp (g := fun j : Fin d₀ => ⟨0,k,j⟩) (by intro a b h; simpa using h)
     have hvec :=
@@ -163,7 +174,7 @@ theorem relu_initialization {Ω : Type*} [MeasurableSpace Ω]
       rw [hz ⟨1,i,k⟩ ω, hz ⟨0,k,j⟩ ω]
       split_ifs <;> simp only [abs_mul, abs_of_pos hs0, abs_of_pos hs1, mul_zero] <;> ring
     rw [heq]
-    exact ⟨hm.1.const_mul _, by rw [integral_const_mul, hm.2]; ring⟩
+    exact ⟨hm.left.const_mul _, by rw [integral_const_mul, hm.right]; ring⟩
   -- Equation (relu_init_layerwise_radius): sum the d₀(n+1) paths.
   -- Positive variances and widths give a positive expected denominator,
   -- while all-inactive samples are still included with value zero.
@@ -186,7 +197,7 @@ theorem relu_initialization {Ω : Type*} [MeasurableSpace Ω]
       split_ifs <;> simp
     rw [integral_congr_ae heq]
     erw [integral_finset_sum Finset.univ (fun k _ =>
-      integrable_finset_sum Finset.univ (fun j _ => (hpath n k j).1))]
+      integrable_finset_sum Finset.univ (fun j _ => (hpath n k j).left))]
     simp_rw [integral_finset_sum Finset.univ (fun j _ => (hpath n _ j).1)]
     simp_rw [(hpath n _ _).2]
     simp only [Finset.sum_const, Finset.card_univ, Fintype.card_fin, nsmul_eq_mul, Nat.cast_add, Nat.cast_one]
@@ -204,9 +215,9 @@ theorem relu_initialization {Ω : Type*} [MeasurableSpace Ω]
       |(∫ ω, F ω ∂μ) /
         ((σ 1 : ℝ) * (σ 0 : ℝ) * (Real.sqrt (n+1 : ℝ) * Real.sqrt (2 / Real.pi))) -
         Real.sqrt (1/2)| ≤ Real.sqrt ((5/4) / (n+1 : ℝ)) / Real.sqrt (1/2) := by
-    rcases (hinit n).1 with ⟨hprob, _, _, hσ, hInd, hLaw⟩
+    rcases (hinit n).left with ⟨hprob, _, _, hσ, hInd, hLaw⟩
     letI := hprob
-    rcases (hinit n).2 with ⟨hX, hXW, _, hXzero⟩
+    rcases (hinit n).right with ⟨hX, hXW, _, hXzero⟩
     let Z : (Σ l : Fin 2, Fin (![d₀,n+1,d₂] l.succ) ×
         Fin (![d₀,n+1,d₂] l.castSucc)) → Ω → ℝ :=
       fun p ω => (σ p.1 : ℝ)⁻¹ * W n ω p.1 p.2.1 p.2.2
@@ -214,7 +225,7 @@ theorem relu_initialization {Ω : Type*} [MeasurableSpace Ω]
       Lemma_3p7.Machinery.gaussian_standardized
         μ _ (σ p.1) (hσ p.1) (hLaw p)
     have hiZ : iIndepFun Z μ := hInd.comp
-      (fun p z => (σ p.1 : ℝ)⁻¹ * z) (fun _ => by fun_prop)
+      (fun p z => (σ weightLayer(p) : ℝ)⁻¹ * z) (fun _ => by fun_prop)
     have hirow k : iIndepFun (fun j : Fin d₀ => Z ⟨0,k,j⟩) μ :=
       hiZ.precomp (g := fun j : Fin d₀ => ⟨0,k,j⟩) (by intro a b h; simpa using h)
     have hiY : iIndepFun (fun k : Fin (n+1) => Z ⟨1,i,k⟩) μ :=
@@ -228,7 +239,7 @@ theorem relu_initialization {Ω : Type*} [MeasurableSpace Ω]
         (by
           intro a b h
           apply hkl
-          have hp : (k, a) = (l, b) := eq_of_heq (Sigma.mk.inj_iff.mp h).2
+          have hp : (k, a) = (l, b) := eq_of_heq (Sigma.mk.inj_iff.mp h).right
           exact congrArg Prod.fst hp)
     have hvec :=
       Lemma_3p7.Machinery.independent_vectors
@@ -281,9 +292,9 @@ theorem relu_initialization {Ω : Type*} [MeasurableSpace Ω]
       split_ifs <;> ring
     dsimp only
     rw [heq]
-    refine ⟨hm.1.const_mul _, ?_⟩
+    refine ⟨hm.left.const_mul _, ?_⟩
     rw [integral_const_mul, mul_div_mul_left _ _ (ne_of_gt (mul_pos hs1 hs0))]
-    simpa only [Nat.cast_add, Nat.cast_one] using hm.2
+    simpa only [Nat.cast_add, Nat.cast_one] using hm.right
   have hnum (n : ℕ) :
       |(∫ ω, relu_local_radii.r(relu_local_radii 2 ![d₀,n+1,d₂] (W n ω) (fun _ => 0) (X ω)) i ∂μ) /
         (((σ 1 : ℝ) * (σ 0 : ℝ) * (Real.sqrt (n+1 : ℝ) * Real.sqrt (2 / Real.pi))) * d₀) -
@@ -305,11 +316,11 @@ theorem relu_initialization {Ω : Type*} [MeasurableSpace Ω]
       intro k _
       dsimp only [F]
       split_ifs <;> ring
-    rw [integral_congr_ae heq, integral_finset_sum Finset.univ (fun j _ => (hcoef n j).1)]
+    rw [integral_congr_ae heq, integral_finset_sum Finset.univ (fun j _ => (hcoef n j).left)]
     have h := Machinery.finite_average_bound
       d₀ hd₀ (fun j => (∫ ω, F j ω ∂μ) /
         ((σ 1 : ℝ) * (σ 0 : ℝ) * (Real.sqrt (n+1 : ℝ) * Real.sqrt (2 / Real.pi))))
-      _ _ (fun j => (hcoef n j).2)
+      _ _ (fun j => (hcoef n j).right)
     simpa only [← Finset.sum_div, div_div] using h
   -- For the unmasked Gaussian sum T_n, the same square-root estimate
   -- uses Var(T_n/n)=2/n. The chi mean identifies its expectation with
@@ -317,7 +328,7 @@ theorem relu_initialization {Ω : Type*} [MeasurableSpace Ω]
   let M := fun n : ℕ => (Real.sqrt 2 * Real.Gamma (((n : ℝ) + 2) / 2) /
     Real.Gamma (((n : ℝ) + 1) / 2)) / Real.sqrt (n+1 : ℝ)
   have hchi (n : ℕ) : |M n - 1| ≤ Real.sqrt (2 / (n+1 : ℝ)) := by
-    rcases (hinit n).1 with ⟨hprob, _, _, hσ, hInd, hLaw⟩
+    rcases (hinit n).left with ⟨hprob, _, _, hσ, hInd, hLaw⟩
     letI := hprob
     let Z : Fin (n+1) → Ω → ℝ := fun k ω => (σ 1 : ℝ)⁻¹ * W n ω 1 i k
     have hZ k : HasLaw (Z k) (gaussianReal 0 1) μ :=
@@ -331,12 +342,12 @@ theorem relu_initialization {Ω : Type*} [MeasurableSpace Ω]
       Machinery.gaussian_square_root_average_bound
         μ (n+1) (by omega) Z hZ hiZ
     simp_rw [Real.sqrt_div' _ (Nat.cast_nonneg (n+1))] at hb
-    rw [integral_div, (external_gaussian_moments μ (n+1) Z hZ hiZ).2.2.2.2.2] at hb
+    rw [integral_div, (external_gaussian_moments μ (n+1) Z hZ hiZ).right.right.right.right.right] at hb
     simpa [M, Nat.cast_add, Nat.cast_one, add_assoc, show (1:ℝ)+1=2 by norm_num] using hb
   refine ⟨hdomain, ?_, ?_⟩
   · intro n
     rw [hden]
-    have hs := (hinit n).1.2.2.2.1
+    have hs := (hinit n).left.right.right.right.left
     have hs0 : (0 : ℝ) < σ 0 := by exact_mod_cast hs 0
     have hs1 : (0 : ℝ) < σ 1 := by exact_mod_cast hs 1
     exact mul_pos (mul_pos (by positivity) (by exact_mod_cast hd₀))
@@ -371,16 +382,16 @@ theorem relu_initialization {Ω : Type*} [MeasurableSpace Ω]
     intro n
     dsimp only [Pi.div_apply]
     rw [hden]
-    have hs := (hinit n).1.2.2.2.1
+    have hs := (hinit n).left.right.right.right.left
     have hs0 : (0 : ℝ) < σ 0 := by exact_mod_cast hs 0
     have hs1 : (0 : ℝ) < σ 1 := by exact_mod_cast hs 1
-    have hg := (external_gamma.1 (((n : ℝ)+2)/2) (by positivity)).1
-    have hh := (external_gamma.1 (((n : ℝ)+1)/2) (by positivity)).1
+    have hg := (external_gamma.left (((n : ℝ)+2)/2) (by positivity)).left
+    have hh := (external_gamma.left (((n : ℝ)+1)/2) (by positivity)).left
     dsimp only [A, M]
     simp only [Nat.cast_add, Nat.cast_one]
     rw [show (n : ℝ) + 1 + 1 = (n : ℝ) + 2 by ring]
     exact (Machinery.radius_ratio_normalization
       _ _ _ _ _ _ (by positivity) (by exact_mod_cast hd₀) (mul_pos hs1 hs0) hg hh).symm
-  -- formalizer:proof-end
+  -- HumanLean:proof_end
 )
 end Corollary_Ap2

@@ -4,12 +4,18 @@ public import Formalization.Definition
 public import Formalization.Result.Theorem_3p2
 public import Formalization.Result.Lemma_Bp1
 public import Mathlib
+public import Formalization.ReadableNotation
+
+-- Export-only notation: expands to original projections; no new mathematical declarations.
+open scoped
+  ReadableNotation.modelParameters
+  ReadableNotation.sequentialCoefficients
 
 public section
 
 namespace Theorem_3p9.Machinery
 
--- formalizer:machinery-begin
+-- HumanLean:machinery_begin
 lemma sufficient_numeric_bound {M c : ℝ} (hM : 0 ≤ M) (hc : 0 ≤ c)
     (hc1 : c < 1) (h : c ≤ (1 + 4 * M)⁻¹) :
     2 * M * c * (1 + c) ≤ 1 - c := by
@@ -39,7 +45,7 @@ lemma relative_inner_bound {E : Type*} [NormedAddCommGroup E]
     [InnerProductSpace ℝ E] (α β : E) {c : ℝ} (hc : 0 ≤ c) (hc1 : c < 1)
     (h : ‖α‖ ≤ c * ‖β‖) :
     ‖α - β‖ ^ 2 / (1 + c) ≤ -inner ℝ β (α - β) := by
-  have hn := (relative_norm_bounds α β hc hc1 h).2
+  have hn := (relative_norm_bounds α β hc hc1 h).right
   have ha2 : ‖α‖ ^ 2 ≤ c ^ 2 * ‖β‖ ^ 2 := by
     nlinarith [sq_nonneg (c * ‖β‖ - ‖α‖),
       mul_nonneg (sub_nonneg.mpr h) (norm_nonneg α)]
@@ -329,7 +335,7 @@ lemma softmax_average_increment {ι : Type*} [Fintype ι] [Nonempty ι]
     ((logsumexp_path_derivative z r t).const_mul R)
   have hanti := antitone_of_hasDerivAt_nonpos hdiff (fun t => by
     have hp := softmax_probability (fun i => z i + t * r i)
-    exact sub_nonpos.mpr (softmax_covariance_bound (p t) r d hp.1 hp.2 hr hd))
+    exact sub_nonpos.mpr (softmax_covariance_bound (p t) r d hp.left hp.right hr hd))
   have hh := hanti (show (0 : ℝ) ≤ 1 by norm_num)
   simp only [Pi.sub_apply, zero_mul, add_zero, one_mul] at hh ⊢
   linarith
@@ -346,7 +352,7 @@ lemma logsumexp_increment_bounds {ι : Type*} [Fintype ι] [Nonempty ι]
   have hm : Monotone m := by
     apply monotone_of_hasDerivAt_nonneg (fun t => softmax_average_derivative z r r t)
     intro t
-    have h := weighted_variance_nonneg (p t) r (hp t).1 (hp t).2
+    have h := weighted_variance_nonneg (p t) r (hp t).left (hp t).right
     have he : (∑ i, p t i * r i * (r i - ∑ j, p t j * r j)) =
         (∑ i, p t i * r i ^ 2) - (∑ i, p t i * r i) ^ 2 := by
       rw [pow_two, Finset.mul_sum, ← Finset.sum_sub_distrib]
@@ -358,7 +364,7 @@ lemma logsumexp_increment_bounds {ι : Type*} [Fintype ι] [Nonempty ι]
   have hell : Monotone ell := by
     apply monotone_of_hasDerivAt_nonneg (fun t => logsumexp_path_derivative z r t)
     intro t
-    exact Finset.sum_nonneg fun i _ => mul_nonneg ((hp t).1 i) (hr i)
+    exact Finset.sum_nonneg fun i _ => mul_nonneg ((hp t).left i) (hr i)
   have hd : ∀ t, HasDerivAt (fun s => ell s - s * m 1) (m t - m 1) t := by
     intro t
     simpa only [id_eq, one_mul] using
@@ -369,7 +375,7 @@ lemma logsumexp_increment_bounds {ι : Type*} [Fintype ι] [Nonempty ι]
     apply antitoneOn_of_hasDerivWithinAt_nonpos (convex_Icc _ _) hcont.continuousOn
       (fun t _ => (hd t).hasDerivWithinAt)
     intro t ht
-    exact sub_nonpos.mpr (hm (interior_subset ht).2)
+    exact sub_nonpos.mpr (hm (interior_subset ht).right)
   have hlow := hell (show (0 : ℝ) ≤ 1 by norm_num)
   have hupp := hanti (by constructor <;> norm_num) (by constructor <;> norm_num)
     (show (0 : ℝ) ≤ 1 by norm_num)
@@ -392,12 +398,12 @@ lemma softmax_loss_directional_nonpos {ι : Type*} [Fintype ι] [Nonempty ι]
   have hi := softmax_average_increment z r d hr hd
   dsimp only at hi
   simp only [one_mul, zero_mul, add_zero] at hi
-  have hΔ := (logsumexp_increment_bounds z r hr).2
+  have hΔ := (logsumexp_increment_bounds z r hr).right
   have hmul := mul_le_mul_of_nonneg_left hΔ hlam
   have hr' : (∑ i, p₁ i * dr i) ≤ -lam * ∑ i, p₁ i * r i := by
     calc
       _ ≤ ∑ i, p₁ i * (-lam * r i) := Finset.sum_le_sum fun i _ =>
-        mul_le_mul_of_nonneg_left (hdr i) (hp.1 i)
+        mul_le_mul_of_nonneg_left (hdr i) (hp.left i)
       _ = _ := by
         rw [Finset.mul_sum]
         apply Finset.sum_congr rfl
@@ -487,10 +493,10 @@ lemma logsumexp_change_bound {ι : Type*} [Fintype ι] [Nonempty ι]
       _ = ∑ i, p i * |r i| := by
         apply Finset.sum_congr rfl
         intro i hi
-        rw [abs_mul, abs_of_nonneg (hp.1 i)]
+        rw [abs_mul, abs_of_nonneg (hp.left i)]
       _ ≤ ∑ i, p i * C := Finset.sum_le_sum fun i _ =>
-        mul_le_mul_of_nonneg_left (hr i) (hp.1 i)
-      _ = C := by rw [← Finset.sum_mul, hp.2, one_mul]
+        mul_le_mul_of_nonneg_left (hr i) (hp.left i)
+      _ = C := by rw [← Finset.sum_mul, hp.right, one_mul]
   have h := norm_image_sub_le_of_norm_deriv_le_segment_01'
     (fun t _ => (logsumexp_path_derivative z r t).hasDerivWithinAt)
     (fun t _ => by simpa only [Real.norm_eq_abs] using hb t)
@@ -509,14 +515,14 @@ lemma full_sum_cross_entropy {ι : Type*} [Fintype ι] [DecidableEq ι]
   congr 1
   apply Finset.sum_congr rfl
   intro i hi
-  rw [if_neg (Finset.mem_erase.mp hi).1]
+  rw [if_neg (Finset.mem_erase.mp hi).left]
   congr 1
   ring
 
 lemma network_radius_continuous (L : ℕ) (d : Fin (L + 1) → ℕ) :
     Continuous (fun p : EuclideanSpace ℝ
       (Σ k : Fin L, Fin (d k.succ) × Fin (d k.castSucc)) =>
-        (Definition.linear_network L d (fun k i j => p ⟨k,i,j⟩)).2.2.1) := by
+        sequentialCoefficients(Definition.linear_network L d (fun k i j => p ⟨k,i,j⟩))) := by
   classical
   let prod := fun p : EuclideanSpace ℝ
       (Σ k : Fin L, Fin (d k.succ) × Fin (d k.castSucc)) => Nat.rec
@@ -593,28 +599,30 @@ lemma integrable_on_ae_compact {n m : ℕ}
 
 lemma integral_directional_nonpos {κ : Type*} [Fintype κ] {n m : ℕ}
     (μ : MeasureTheory.Measure ((Fin n → ℝ) × Fin m)) [MeasureTheory.IsFiniteMeasure μ]
-    (f : EuclideanSpace ℝ κ → ((Fin n → ℝ) × Fin m) → ℝ)
-    (θ v : EuclideanSpace ℝ κ)
-    {K : Set ((Fin n → ℝ) × Fin m)} (hK : IsCompact K)
-    (hμ : ∀ᵐ a ∂μ, a ∈ K)
-    (hcont : Continuous (fun a : ((Fin n → ℝ) × Fin m) × EuclideanSpace ℝ κ => f a.2 a.1))
-    (hdiff : ∀ a, DifferentiableAt ℝ (fun p => f p a) θ)
-    {s : Set (EuclideanSpace ℝ κ)} (hs : s ∈ nhds θ) {C : ℝ}
-    (hbound : ∀ a ∈ K, ∀ p ∈ s, ‖f p a - f θ a‖ ≤ C * ‖p - θ‖)
+    (f : EuclideanSpace ℝ κ → ((Fin n → ℝ) × Fin m) → ℝ) (θ v : EuclideanSpace ℝ κ)
+    {K : Set ((Fin n → ℝ) × Fin m)} (hK : IsCompact K) (hμ : ∀ᵐ a ∂μ, a ∈ K)
+    (hcont :
+      Continuous
+        (fun a : ((Fin n → ℝ) × Fin m) × EuclideanSpace ℝ κ =>
+          f modelParameters(a) trainingSample(a)))
+    (hdiff : ∀ a, DifferentiableAt ℝ (fun p => f p a) θ) {s : Set (EuclideanSpace ℝ κ)}
+    (hs : s ∈ nhds θ) {C : ℝ} (hbound : ∀ a ∈ K, ∀ p ∈ s, ‖f p a - f θ a‖ ≤ C * ‖p - θ‖)
     (hneg : ∀ᵐ a ∂μ, inner ℝ (gradient (fun p => f p a) θ) v ≤ 0) :
-    inner ℝ (gradient (fun p => ∫ a, f p a ∂μ) θ) v ≤ 0 := by
-  have hc : ∀ p, Continuous (f p) := fun p =>
-    hcont.comp (continuous_id.prodMk continuous_const)
+    inner ℝ (gradient (fun p => ∫ a, f p a ∂μ) θ) v ≤ 0 :=
+  by
+  have hc : ∀ p, Continuous (f p) := fun p => hcont.comp (continuous_id.prodMk continuous_const)
   have hi := integrable_on_ae_compact μ hK hμ (hc θ)
-  have hm := (measurable_fderiv_with_param (f := fun a p => f p a) ℝ hcont).comp
-    (measurable_id.prodMk (measurable_const (a := θ)))
-  have hder := hasFDerivAt_integral_of_dominated_loc_of_lip' (μ := μ)
-    (F := f) (F' := fun a => fderiv ℝ (fun p => f p a) θ) (bound := fun _ => C)
-    hs (fun p _ => (hc p).aestronglyMeasurable) hi hm.aestronglyMeasurable
-    (hμ.mono fun a ha => hbound a ha) (MeasureTheory.integrable_const C)
-    (Filter.Eventually.of_forall fun a => (hdiff a).hasFDerivAt)
-  rw [inner_gradient_left hder.2.differentiableAt, hder.2.fderiv,
-    ContinuousLinearMap.integral_apply hder.1 v]
+  have hm :=
+    (measurable_fderiv_with_param (f := fun a p => f p a) ℝ hcont).comp
+      (measurable_id.prodMk (measurable_const (a := θ)))
+  have hder :=
+    hasFDerivAt_integral_of_dominated_loc_of_lip' (μ := μ) (F := f) (F' := fun a =>
+      fderiv ℝ (fun p => f p a) θ) (bound := fun _ => C) hs (fun p _ => (hc p).aestronglyMeasurable)
+      hi hm.aestronglyMeasurable (hμ.mono fun a ha => hbound a ha)
+      (MeasureTheory.integrable_const C)
+      (Filter.Eventually.of_forall fun a => (hdiff a).hasFDerivAt)
+  rw [inner_gradient_left hder.right.differentiableAt, hder.right.fderiv,
+    ContinuousLinearMap.integral_apply hder.left v]
   apply MeasureTheory.integral_nonpos_of_ae
   exact hneg.mono fun a ha => by rwa [inner_gradient_left (hdiff a)] at ha
 
@@ -649,16 +657,15 @@ lemma continuous_box_loss {T : Type*} [TopologicalSpace T] {m : ℕ} [Nonempty (
   · intro t
     exact (exponential_sum_positive _).ne'
 
-lemma matrix_row_sub_norm_bound {m n : ℕ} (A B : Fin m → Fin n → ℝ)
-    (x : Fin n → ℝ) (i : Fin m) :
-    |Matrix.mulVec A x i - Matrix.mulVec B x i| ≤
-      ‖A - B‖ * ∑ j, |x j| := by
-  simpa only [Matrix.mulVec, dotProduct, Pi.sub_apply, sub_mul, Finset.sum_sub_distrib] using matrix_row_norm_bound (A - B) x i
+lemma matrix_row_sub_norm_bound {m n : ℕ} (A B : Fin m → Fin n → ℝ) (x : Fin n → ℝ) (i : Fin m) :
+    |Matrix.mulVec A x i - Matrix.mulVec B x i| ≤ ‖A - B‖ * ∑ j, |x j| := by
+  simpa only [Matrix.mulVec, dotProduct, Pi.sub_apply, sub_mul, Finset.sum_sub_distrib] using
+    matrix_row_norm_bound (A - B) x i
 
 lemma continuous_parameter_slice {α β : Type*} [TopologicalSpace α] [TopologicalSpace β]
     (f : β → α → ℝ) (hf : Continuous (fun a : α × β => f a.2 a.1)) (b : β) :
     Continuous (f b) := hf.comp (continuous_id.prodMk continuous_const)
 
--- formalizer:machinery-end
+-- HumanLean:machinery_end
 
 end Theorem_3p9.Machinery

@@ -3,26 +3,36 @@ public import Formalization.Axioms
 public import Formalization.Definition
 public import Formalization.Result.Lemma_Bp1
 public import Mathlib
+public import Formalization.ReadableNotation
+
+-- Export-only notation: expands to original projections; no new mathematical declarations.
+open scoped
+  ReadableNotation.boxCenter
+  ReadableNotation.boxCenterRadius
+  ReadableNotation.boxEndpoints
+  ReadableNotation.boxRadius
+local notation:max "rotationAngle(" value ")" => value.1
+local notation:max "rotationMatrix(" value ")" => value.2
 
 public section
 
 namespace Theorem_3p10.Machinery
 
--- formalizer:machinery-begin
+-- HumanLean:machinery_begin
 lemma linear_box {n m : ℕ} (A : Matrix (Fin m) (Fin n) ℝ)
     (x e : Fin n → ℝ) (he : ∀ j, 0 ≤ e j) :
-    (Definition.boxes x e (fun z => A.mulVec z)).2.2.1 =
+    boxCenterRadius(Definition.boxes x e (fun z => A.mulVec z)) =
       (A.mulVec x, (A.map abs).mulVec e) := by
-  have ends : (Definition.boxes x e (fun z => A.mulVec z)).2.1 =
+  have ends : boxEndpoints(Definition.boxes x e (fun z => A.mulVec z)) =
       (A.mulVec x - (A.map abs).mulVec e,
        A.mulVec x + (A.map abs).mulVec e) := by
     apply Prod.ext
     · funext i
       exact (Lemma_Bp1.Machinery.row_extrema
-        (A i) x e he).1
+        (A i) x e he).left
     · funext i
       exact (Lemma_Bp1.Machinery.row_extrema
-        (A i) x e he).2
+        (A i) x e he).right
   change ((boxes.hi(Definition.boxes x e (fun z => A.mulVec z)) +
       boxes.lo(Definition.boxes x e (fun z => A.mulVec z))) / 2,
     (boxes.hi(Definition.boxes x e (fun z => A.mulVec z)) -
@@ -57,9 +67,9 @@ lemma integrable_entry_product {d : ℕ}
 
 lemma sequential_radius {d k : ℕ} (A : Matrix (Fin d) (Fin k) ℝ)
     (x : Fin d → ℝ) (ε : ℝ) (hε : 0 < ε) (i : Fin d) :
-    (Definition.boxes (Definition.boxes x (fun _ => ε) (fun z => A.transpose.mulVec z)).2.2.1.1
-      (Definition.boxes x (fun _ => ε) (fun z => A.transpose.mulVec z)).2.2.1.2
-      (fun z => A.mulVec z)).2.2.1.2 i / ε = ∑ j, ∑ p, |A i j| * |A p j| := by
+    boxRadius(Definition.boxes boxCenter(Definition.boxes x (fun _ => ε) (fun z => A.transpose.mulVec z))
+      boxRadius(Definition.boxes x (fun _ => ε) (fun z => A.transpose.mulVec z))
+      (fun z => A.mulVec z)) i / ε = ∑ j, ∑ p, |A i j| * |A p j| := by
   have hn : ∀ j, 0 ≤ (A.transpose.map abs).mulVec (fun _ => ε) j := by
     intro j
     change 0 ≤ ∑ p, |A p j| * ε
@@ -72,7 +82,7 @@ lemma sequential_radius {d k : ℕ} (A : Matrix (Fin d) (Fin k) ℝ)
 
 lemma optimal_radius {d k : ℕ} (A : Matrix (Fin d) (Fin k) ℝ)
     (x : Fin d → ℝ) (ε : ℝ) (hε : 0 < ε) (i : Fin d) :
-    (Definition.boxes x (fun _ => ε) (fun z => (A * A.transpose).mulVec z)).2.2.1.2 i / ε =
+    boxRadius(Definition.boxes x (fun _ => ε) (fun z => (A * A.transpose).mulVec z)) i / ε =
       ∑ p, |∑ j, A i j * A p j| := by
   rw [linear_box (A * A.transpose) x (fun _ => ε) (fun _ => hε.le)]
   change (∑ p, |∑ j, A i j * A p j| * ε) / ε = _
@@ -111,8 +121,8 @@ lemma planar_angle_integral :
         dsimp only
         rw [Set.uIcc_of_le (by positivity)] at hθ
         rw [abs_of_nonneg (mul_nonneg
-          (Real.cos_nonneg_of_mem_Icc (by constructor <;> linarith [hθ.1, hθ.2, Real.pi_pos]))
-          (Real.sin_nonneg_of_mem_Icc (by constructor <;> linarith [hθ.1, hθ.2, Real.pi_pos])))]
+          (Real.cos_nonneg_of_mem_Icc (by constructor <;> linarith [hθ.left, hθ.right, Real.pi_pos]))
+          (Real.sin_nonneg_of_mem_Icc (by constructor <;> linarith [hθ.left, hθ.right, Real.pi_pos])))]
         ring
       _ = 1 / 2 := by rw [integral_sin_mul_cos₁]; simp
   have hm := hp.intervalIntegral_add_zsmul_eq 4 0 (fun a b => hc.intervalIntegrable a b)
@@ -178,26 +188,37 @@ lemma plane_rotation_matrix {d : ℕ} (i p : Fin d) (hip : i ≠ p) (θ : ℝ) :
     simp [Matrix.single_mul_apply_same, Matrix.single_mul_apply_of_ne, hip, hip.symm]
     constructor <;> ring
 
-lemma rotated_entry_integrable {d : ℕ}
-    (μ : MeasureTheory.Measure (Fin d → Fin d → ℝ)) [MeasureTheory.IsProbabilityMeasure μ]
-    (ho : ∀ᵐ U ∂μ, (U : Matrix (Fin d) (Fin d) ℝ).transpose * U = 1)
-    (i p j : Fin d) :
-    MeasureTheory.Integrable (fun z : ℝ × (Fin d → Fin d → ℝ) =>
-      |(Real.cos z.1 * z.2 i j - Real.sin z.1 * z.2 p j) *
-        (Real.sin z.1 * z.2 i j + Real.cos z.1 * z.2 p j)|)
-      ((MeasureTheory.volume.restrict (Set.uIoc 0 (2 * Real.pi))).prod μ) := by
+lemma rotated_entry_integrable {d : ℕ} (μ : MeasureTheory.Measure (Fin d → Fin d → ℝ))
+    [MeasureTheory.IsProbabilityMeasure μ]
+    (ho : ∀ᵐ U ∂μ, (U : Matrix (Fin d) (Fin d) ℝ).transpose * U = 1) (i p j : Fin d) :
+    MeasureTheory.Integrable
+      (fun z : ℝ × (Fin d → Fin d → ℝ) =>
+        |(Real.cos rotationAngle(z) * rotationMatrix(z) i j -
+              Real.sin rotationAngle(z) * rotationMatrix(z) p j) *
+            (Real.sin rotationAngle(z) * rotationMatrix(z) i j +
+              Real.cos rotationAngle(z) * rotationMatrix(z) p j)|)
+      ((MeasureTheory.volume.restrict (Set.uIoc 0 (2 * Real.pi))).prod μ) :=
+  by
   rw [Set.uIoc_of_le (by positivity)]
-  have hc : Continuous (fun z : ℝ × (Fin d → Fin d → ℝ) =>
-      |(Real.cos z.1 * z.2 i j - Real.sin z.1 * z.2 p j) *
-        (Real.sin z.1 * z.2 i j + Real.cos z.1 * z.2 p j)|) := by fun_prop
+  have hc :
+    Continuous
+      (fun z : ℝ × (Fin d → Fin d → ℝ) =>
+        |(Real.cos rotationAngle(z) * rotationMatrix(z) i j -
+              Real.sin rotationAngle(z) * rotationMatrix(z) p j) *
+            (Real.sin rotationAngle(z) * rotationMatrix(z) i j +
+              Real.cos rotationAngle(z) * rotationMatrix(z) p j)|) :=
+    by fun_prop
   refine ⟨hc.aestronglyMeasurable, MeasureTheory.HasFiniteIntegral.of_bounded (C := 4) ?_⟩
-  apply (MeasureTheory.Measure.ae_prod_iff_ae_ae (measurableSet_le hc.norm.measurable measurable_const)).mpr
+  apply
+    (MeasureTheory.Measure.ae_prod_iff_ae_ae
+        (measurableSet_le hc.norm.measurable measurable_const)).mpr
   apply Filter.Eventually.of_forall
   intro θ
   filter_upwards [ho] with U hU
   have ha := orthogonal_entry_bound U hU i j
   have hb := orthogonal_entry_bound U hU p j
-  have bound : ∀ t a : ℝ, |t| ≤ 1 → |a| ≤ 1 → |t * a| ≤ 1 := by
+  have bound : ∀ t a : ℝ, |t| ≤ 1 → |a| ≤ 1 → |t * a| ≤ 1 :=
+    by
     intro t a ht ha
     rw [abs_mul]
     nlinarith [mul_le_mul ht ha (abs_nonneg a) (by norm_num : (0 : ℝ) ≤ 1)]
@@ -205,8 +226,7 @@ lemma rotated_entry_integrable {d : ℕ}
   have hsa := bound _ _ (Real.abs_sin_le_one θ) ha
   have hcb := bound _ _ (Real.abs_cos_le_one θ) hb
   have hsb := bound _ _ (Real.abs_sin_le_one θ) hb
-  have hleft : |Real.cos θ * U i j - Real.sin θ * U p j| ≤ 2 :=
-    (abs_sub _ _).trans (by linarith)
+  have hleft : |Real.cos θ * U i j - Real.sin θ * U p j| ≤ 2 := (abs_sub _ _).trans (by linarith)
   have hright : |Real.sin θ * U i j + Real.cos θ * U p j| ≤ 2 :=
     (abs_add_le _ _).trans (by linarith)
   simp only [Real.norm_eq_abs, abs_abs, abs_mul]
@@ -389,6 +409,6 @@ lemma radius_mul_abs_coordinate {m : ℕ} (z : Fin m → ℝ) (i : Fin m) :
     simp [hr, hz]
   · rw [abs_div, abs_of_nonneg (Real.sqrt_nonneg _), mul_div_cancel₀ _ hr]
 
--- formalizer:machinery-end
+-- HumanLean:machinery_end
 
 end Theorem_3p10.Machinery

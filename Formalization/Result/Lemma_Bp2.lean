@@ -18,7 +18,7 @@ theorem gamma_ratio_growth :
     StrictMonoOn g (Set.Ici 1) ∧ MonotoneOn g (Set.Ici 1) ∧
     g 2 = 4 / Real.pi ∧ (127 / 100 : ℝ) < g 2 ∧
     (∀ s, 2 ≤ s → g 2 ≤ g s) := (by
-  -- formalizer:proof-begin
+  -- HumanLean:proof_begin
   dsimp only
   let ψ := fun x : ℝ => deriv Real.Gamma x / Real.Gamma x
   let g := fun s : ℝ => s * Real.Gamma (s / 2) /
@@ -29,12 +29,12 @@ theorem gamma_ratio_growth :
     have hs0 : 0 < s := by linarith
     rw [(hd s hs0).deriv]
     apply mul_pos
-    · exact div_pos (external_gamma.1 _ (by positivity)).1
-        (mul_pos (Real.sqrt_pos.2 Real.pi_pos) (external_gamma.1 _ (by positivity)).1)
+    · exact div_pos (external_gamma.left _ (by positivity)).left
+        (mul_pos (Real.sqrt_pos.2 Real.pi_pos) (external_gamma.left _ (by positivity)).left)
     -- Compare ψ((s+1)/2) with ψ(s/2+1), then use ψ(x+1)=ψ(x)+1/x.
-    have hc := external_gamma.2.1 (show 0 < (s + 1) / 2 by positivity)
+    have hc := external_gamma.right.left (show 0 < (s + 1) / 2 by positivity)
       (show 0 < s / 2 + 1 by positivity) (show (s + 1) / 2 < s / 2 + 1 by linarith)
-    have hr := external_gamma.2.2.1 (s / 2) (by positivity)
+    have hr := external_gamma.right.right.left (s / 2) (by positivity)
     change ψ ((s + 1) / 2) < ψ (s / 2 + 1) at hc
     change ψ (s / 2 + 1) = ψ (s / 2) + 1 / (s / 2) at hr
     rw [hr] at hc
@@ -51,8 +51,8 @@ theorem gamma_ratio_growth :
       exact hpos s (interior_subset hs)
   -- Gamma(1)=1 and Gamma(3/2)=(1/2)sqrt(π) give the exact value at 2.
   have hv : g 2 = 4 / Real.pi := by
-    have hr := external_gamma.2.2.2.1 (1 / 2) (by norm_num)
-    have hhalf := external_gamma.2.2.2.2.2.1
+    have hr := external_gamma.right.right.right.left (1 / 2) (by norm_num)
+    have hhalf := external_gamma.right.right.right.right.right.left
     dsimp [g]
     norm_num at hr ⊢
     rw [hr, hhalf]
@@ -69,6 +69,6 @@ theorem gamma_ratio_growth :
     linarith
   exact ⟨hmono, hmono.monotoneOn, hv, hnum,
     fun s hs => hmono.monotoneOn (by norm_num) (by change 1 ≤ s; linarith) hs⟩
-  -- formalizer:proof-end
+  -- HumanLean:proof_end
 )
 end Lemma_Bp2

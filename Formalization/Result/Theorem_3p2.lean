@@ -4,8 +4,17 @@ public import Formalization.Axioms
 public import Formalization.Definition
 public import Mathlib
 public import Formalization.Result.Lemma_Bp1
+public import Formalization.ReadableNotation
 
 open Definition
+
+-- Export-only notation: expands to original projections; no new mathematical declarations.
+open scoped
+  ReadableNotation.boxEndpoints
+  ReadableNotation.networkEndpoints
+  ReadableNotation.optimalCoefficients
+  ReadableNotation.optimalLower
+  ReadableNotation.sequentialCoefficients
 
 public section
 
@@ -18,12 +27,12 @@ theorem deep_linear_boxes (L : ℕ) (hL : 1 ≤ L) (d : Fin (L + 1) → ℕ)
     (W : ∀ k : Fin L, Matrix (Fin (d k.succ)) (Fin (d k.castSucc)) ℝ)
     (x e : Fin (d ⟨0, Nat.zero_lt_succ L⟩) → ℝ) (he : ∀ j, 0 ≤ e j) :
     let N := linear_network L d W
-    let p := N.2.2.2 x e
-    (p.1.2 + p.1.1) / 2 = linear_network.F(N).mulVec x ∧
-    (p.2.2 + p.2.1) / 2 = linear_network.F(N).mulVec x ∧
-    (p.1.2 - p.1.1) / 2 = N.2.1.mulVec e ∧
-    (p.2.2 - p.2.1) / 2 = N.2.2.1.mulVec e := (by
-  -- formalizer:proof-begin
+    let p := networkEndpoints(N) x e
+    (optimalUpper(p) + optimalLower(p)) / 2 = linear_network.F(N).mulVec x ∧
+    (sequentialUpper(p) + sequentialLower(p)) / 2 = linear_network.F(N).mulVec x ∧
+    (optimalUpper(p) - optimalLower(p)) / 2 = optimalCoefficients(N).mulVec e ∧
+    (sequentialUpper(p) - sequentialLower(p)) / 2 = sequentialCoefficients(N).mulVec e := (by
+  -- HumanLean:proof_begin
   classical
   let prod := Nat.rec
     (motive := fun k => (hk : k ≤ L) → Bool →
@@ -40,8 +49,8 @@ theorem deep_linear_boxes (L : ℕ) (hL : 1 ≤ L) (d : Fin (L + 1) → ℕ)
     (fun _ x e => (x - e, x + e))
     (fun k ih hk x e =>
       let p := ih (by omega) x e
-      (boxes (fun i => (p.2 i + p.1 i) / 2) (fun i => (p.2 i - p.1 i) / 2)
-        (fun z => (W ⟨k, by omega⟩).mulVec z)).2.1)
+      boxEndpoints(boxes (fun i => (p.2 i + p.1 i) / 2) (fun i => (p.2 i - p.1 i) / 2)
+        (fun z => (W ⟨k, by omega⟩).mulVec z)))
   let F := prod L le_rfl false
   let Q := prod L le_rfl true
   -- Lemma B.1, (pf1-1): the composed linear map has endpoints Fx ± |F|e.
@@ -64,16 +73,16 @@ theorem deep_linear_boxes (L : ℕ) (hL : 1 ≤ L) (d : Fin (L + 1) → ℕ)
       have prev := ih (Nat.le_of_succ_le hk)
       let A : Matrix (Fin (d ⟨k + 1, by omega⟩)) (Fin (d ⟨k, by omega⟩)) ℝ := W ⟨k, by omega⟩
       have step := Machinery.layer_endpoints
-        A ((prod k (by omega) false).mulVec x) ((prod k (by omega) true).mulVec e) prev.2
+        A ((prod k (by omega) false).mulVec x) ((prod k (by omega) true).mulVec e) prev.right
       have pos := Machinery.absolute_mulVec_nonneg
-        A ((prod k (by omega) true).mulVec e) prev.2
+        A ((prod k (by omega) true).mulVec e) prev.right
       -- The new center is W times the previous center; the radius is
       -- |W| times the previous radius, giving the ordered products.
       constructor
-      · change (boxes (fun i => ((seq k (by omega) x e).2 i + (seq k (by omega) x e).1 i) / 2)
+      · change boxEndpoints(boxes (fun i => ((seq k (by omega) x e).2 i + (seq k (by omega) x e).1 i) / 2)
           (fun i => ((seq k (by omega) x e).2 i - (seq k (by omega) x e).1 i) / 2)
-          (fun z => A.mulVec z)).2.1 = _
-        rw [prev.1]
+          (fun z => A.mulVec z)) = _
+        rw [prev.left]
         simp only [Machinery.endpoint_center,
           Machinery.endpoint_radius]
         rw [step]
@@ -84,7 +93,7 @@ theorem deep_linear_boxes (L : ℕ) (hL : 1 ≤ L) (d : Fin (L + 1) → ℕ)
         simp only [Matrix.mulVec_mulVec]
       · change ∀ i, 0 ≤ (A.map abs * prod k (by omega) true).mulVec e i
         simpa only [← Matrix.mulVec_mulVec] using pos
-  have sequential := (prefixes L le_rfl).1
+  have sequential := (prefixes L le_rfl).left
   change (boxes.hi(boxes x e (fun z => F.mulVec z)) +
       boxes.lo(boxes x e (fun z => F.mulVec z))) / 2 = F.mulVec x ∧
     ((seq L le_rfl x e).2 + (seq L le_rfl x e).1) / 2 = F.mulVec x ∧
@@ -96,6 +105,6 @@ theorem deep_linear_boxes (L : ℕ) (hL : 1 ≤ L) (d : Fin (L + 1) → ℕ)
   -- radii of Theorem 3.2, including coordinates with zero radius.
   refine ⟨?_, ?_, ?_, ?_⟩ <;> funext i <;>
     simp only [Pi.div_apply, Pi.add_apply, Pi.sub_apply, Pi.ofNat_apply] <;> ring
-  -- formalizer:proof-end
+  -- HumanLean:proof_end
 )
 end Theorem_3p2

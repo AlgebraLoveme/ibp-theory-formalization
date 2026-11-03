@@ -4,8 +4,19 @@ public import Formalization.Axioms
 public import Formalization.Definition
 public import Mathlib
 public import Formalization.Result.Lemma_Bp1
+public import Formalization.ReadableNotation
 
 open Axioms Definition
+
+-- Export-only notation: expands to original projections; no new mathematical declarations.
+open scoped
+  ReadableNotation.gaussianWeightConditions
+  ReadableNotation.networkEndpoints
+  ReadableNotation.optimalCoefficients
+  ReadableNotation.optimalLower
+  ReadableNotation.sequentialCoefficients
+  ReadableNotation.weightColumn
+  ReadableNotation.weightLayer
 
 public section
 
@@ -16,17 +27,17 @@ namespace Lemma_3p7
 theorem initialization_width {Ω : Type*} [MeasurableSpace Ω]
     (μ : Measure Ω) (d : Fin 3 → ℕ) (σ : Fin 2 → ℝ≥0)
     (W : Ω → ∀ k : Fin 2, Matrix (Fin (d k.succ)) (Fin (d k.castSucc)) ℝ)
-    (hinit : (gaussian_initialization μ 2 d σ W (fun _ => 0)).1)
+    (hinit : gaussianWeightConditions(gaussian_initialization μ 2 d σ W (fun _ => 0)))
     (x e : Fin (d 0) → ℝ) (he : ∀ j, 0 ≤ e j) (hne : e ≠ 0) :
     let t := fun n : ℕ => Real.sqrt Real.pi * Real.Gamma (((n : ℝ) + 1) / 2) /
       ((n : ℝ) * Real.Gamma ((n : ℝ) / 2))
-    let p := fun ω => (linear_network 2 d (W ω)).2.2.2 x e
-    let r := fun ω i => ((p ω).1.2 i - (p ω).1.1 i) / 2
-    let s := fun ω i => ((p ω).2.2 i - (p ω).2.1 i) / 2
+    let p := fun ω => networkEndpoints(linear_network 2 d (W ω)) x e
+    let r := fun ω i => (optimalUpper(p ω) i - optimalLower(p ω) i) / 2
+    let s := fun ω i => (sequentialUpper(p ω) i - sequentialLower(p ω) i) / 2
     (∀ i, 0 < ∫ ω, s ω i ∂μ) ∧
     (∀ i, (∫ ω, r ω i ∂μ) / (∫ ω, s ω i ∂μ) = t (d 1)) ∧
     Asymptotics.IsTheta atTop t (fun n : ℕ => (Real.sqrt (n : ℝ))⁻¹) := (by
-  -- formalizer:proof-begin
+  -- HumanLean:proof_begin
   classical
   dsimp only
   rcases hinit with ⟨hprob, _, hd, hσ, hInd, hLaw⟩
@@ -38,13 +49,13 @@ theorem initialization_width {Ω : Type*} [MeasurableSpace Ω]
   -- Lemma B.1 identifies the geometric half-widths with the absolute
   -- composed matrix and the product of the two absolute matrices.
   have hs (ω : Ω) (i : Fin (d 2)) :
-      (((linear_network 2 d (W ω)).2.2.2 x e).2.2 i -
-        ((linear_network 2 d (W ω)).2.2.2 x e).2.1 i) / 2 =
+      (sequentialUpper(networkEndpoints(linear_network 2 d (W ω)) x e) i -
+        sequentialLower(networkEndpoints(linear_network 2 d (W ω)) x e) i) / 2 =
       ∑ j, (∑ k, |W ω 1 i k| * |W ω 0 k j|) * e j := by
-    have h := congrFun (Lemma_Bp1.two_layer_boxes d hd (W ω) x e he).2.2.2 i
-    change (((linear_network 2 d (W ω)).2.2.2 x e).2.2 i -
-      ((linear_network 2 d (W ω)).2.2.2 x e).2.1 i) / 2 =
-      (linear_network 2 d (W ω)).2.2.1.mulVec e i at h
+    have h := congrFun (Lemma_Bp1.two_layer_boxes d hd (W ω) x e he).right.right.right i
+    change (sequentialUpper(networkEndpoints(linear_network 2 d (W ω)) x e) i -
+      sequentialLower(networkEndpoints(linear_network 2 d (W ω)) x e) i) / 2 =
+      sequentialCoefficients(linear_network 2 d (W ω)).mulVec e i at h
     rw [h]
     let A : Matrix (Fin (d 1)) (Fin (d 0)) ℝ := W ω 0
     let B : Matrix (Fin (d 2)) (Fin (d 1)) ℝ := W ω 1
@@ -62,10 +73,10 @@ theorem initialization_width {Ω : Type*} [MeasurableSpace Ω]
         measurable_abs measurable_abs
   have hint (i : Fin (d 2)) (k : Fin (d 1)) (j : Fin (d 0)) :
       Integrable (fun ω => |W ω 1 i k| * |W ω 0 k j|) μ :=
-    (hind i k j).integrable_mul (hm 1 i k).1 (hm 0 k j).1
+    (hind i k j).integrable_mul (hm 1 i k).left (hm 0 k j).left
   have hmean (i : Fin (d 2)) :
-      (∫ ω, (((linear_network 2 d (W ω)).2.2.2 x e).2.2 i -
-        ((linear_network 2 d (W ω)).2.2.2 x e).2.1 i) / 2 ∂μ) =
+      (∫ ω, (sequentialUpper(networkEndpoints(linear_network 2 d (W ω)) x e) i -
+        sequentialLower(networkEndpoints(linear_network 2 d (W ω)) x e) i) / 2 ∂μ) =
       ((σ 1 : ℝ) * c) * ((σ 0 : ℝ) * c) * (d 1 : ℝ) * ∑ j, e j := by
     simp_rw [hs]
     erw [integral_finset_sum Finset.univ (fun j _ => (integrable_finset_sum Finset.univ
@@ -96,12 +107,12 @@ theorem initialization_width {Ω : Type*} [MeasurableSpace Ω]
   · refine ⟨?_, ?_⟩
     · intro i
       let Z : (Σ k : Fin 2, Fin (d k.succ) × Fin (d k.castSucc)) → Ω → ℝ :=
-        fun p ω => (σ p.1 : ℝ)⁻¹ * W ω p.1 p.2.1 p.2.2
+        fun p ω => (σ weightLayer(p) : ℝ)⁻¹ * W ω weightLayer(p) weightRow(p) weightColumn(p)
       have hZ p : HasLaw (Z p) (gaussianReal 0 1) μ :=
         Machinery.gaussian_standardized
-          μ _ (σ p.1) (hσ p.1) (hLaw p)
+          μ _ (σ weightLayer(p)) (hσ weightLayer(p)) (hLaw p)
       have hiZ : iIndepFun Z μ := hInd.comp
-        (fun p z => (σ p.1 : ℝ)⁻¹ * z) (fun _ => by fun_prop)
+        (fun p z => (σ weightLayer(p) : ℝ)⁻¹ * z) (fun _ => by fun_prop)
       have hz (ω : Ω) (k : Fin 2) (a : Fin (d k.succ)) (b : Fin (d k.castSucc)) :
           W ω k a b = (σ k : ℝ) * Z ⟨k, a, b⟩ ω := by
         dsimp [Z]
@@ -141,15 +152,15 @@ theorem initialization_width {Ω : Type*} [MeasurableSpace Ω]
             intro k _; ring
           erw [hscl, abs_mul, abs_of_nonneg (mul_nonneg (σ 1).coe_nonneg (σ 0).coe_nonneg)]
         simp_rw [hp]
-        exact ⟨hmom.1.const_mul _, by erw [integral_const_mul, hmom.2]⟩
+        exact ⟨hmom.left.const_mul _, by erw [integral_const_mul, hmom.right]⟩
       have hr (ω : Ω) :
-          (((linear_network 2 d (W ω)).2.2.2 x e).1.2 i -
-            ((linear_network 2 d (W ω)).2.2.2 x e).1.1 i) / 2 =
+          (optimalUpper(networkEndpoints(linear_network 2 d (W ω)) x e) i -
+            optimalLower(networkEndpoints(linear_network 2 d (W ω)) x e) i) / 2 =
           ∑ j, |∑ k, W ω 1 i k * W ω 0 k j| * e j := by
-        have h := congrFun (Lemma_Bp1.two_layer_boxes d hd (W ω) x e he).2.2.1 i
-        change (((linear_network 2 d (W ω)).2.2.2 x e).1.2 i -
-          ((linear_network 2 d (W ω)).2.2.2 x e).1.1 i) / 2 =
-          (linear_network 2 d (W ω)).2.1.mulVec e i at h
+        have h := congrFun (Lemma_Bp1.two_layer_boxes d hd (W ω) x e he).right.right.left i
+        change (optimalUpper(networkEndpoints(linear_network 2 d (W ω)) x e) i -
+          optimalLower(networkEndpoints(linear_network 2 d (W ω)) x e) i) / 2 =
+          optimalCoefficients(linear_network 2 d (W ω)).mulVec e i at h
         rw [h]
         let A : Matrix (Fin (d 1)) (Fin (d 0)) ℝ := W ω 0
         let B : Matrix (Fin (d 2)) (Fin (d 1)) ℝ := W ω 1
@@ -159,7 +170,7 @@ theorem initialization_width {Ω : Type*} [MeasurableSpace Ω]
       -- Integrate the optimal radius's finite sum, then divide (3-2) by
       -- (3-1). This inverts the reciprocal displayed in equation (3-3).
       simp_rw [hr]
-      erw [integral_finset_sum Finset.univ (fun j _ => (hcoef j).1.mul_const (e j))]
+      erw [integral_finset_sum Finset.univ (fun j _ => (hcoef j).left.mul_const (e j))]
       simp_rw [integral_mul_const, (hcoef _).2]
       rw [← Finset.mul_sum, hmean]
       have hc : 0 < c := Real.sqrt_pos.2 (div_pos (by norm_num) Real.pi_pos)
@@ -167,7 +178,7 @@ theorem initialization_width {Ω : Type*} [MeasurableSpace Ω]
       have hs1 : (σ 1 : ℝ) ≠ 0 := ne_of_gt (by exact_mod_cast hσ 1)
       have hn1 : (d 1 : ℝ) ≠ 0 := ne_of_gt (by exact_mod_cast hd 1)
       have hgam : Real.Gamma ((d 1 : ℝ) / 2) ≠ 0 :=
-        ne_of_gt ((external_gamma.1 _ (div_pos (by exact_mod_cast hd 1) (by norm_num))).1)
+        ne_of_gt ((external_gamma.left _ (div_pos (by exact_mod_cast hd 1) (by norm_num))).left)
       have hsqrtpi : Real.sqrt Real.pi ≠ 0 := ne_of_gt (Real.sqrt_pos.2 Real.pi_pos)
       have hsqrt2 : Real.sqrt (2 : ℝ) ≠ 0 := by positivity
       have hcsqrt : c = Real.sqrt 2 / Real.sqrt Real.pi := Real.sqrt_div (by norm_num) _
@@ -175,7 +186,7 @@ theorem initialization_width {Ω : Type*} [MeasurableSpace Ω]
       rw [hcsqrt]
       field_simp [hs0, hs1, hn1, hgam, ne_of_gt hepos, hsqrtpi, hsqrt2]
     · -- The scalar Gamma-ratio limit at x = n/2 gives the order n^(-1/2).
-      have hg := external_gamma.2.2.2.2.2.2 (1 / 2 : ℝ)
+      have hg := external_gamma.right.right.right.right.right.right (1 / 2 : ℝ)
       have hn : Tendsto (fun n : ℕ => (n : ℝ) / 2) atTop atTop :=
         (tendsto_div_const_atTop_of_pos (by norm_num : (0 : ℝ) < 2)).mpr
           tendsto_natCast_atTop_atTop
@@ -199,6 +210,6 @@ theorem initialization_width {Ω : Type*} [MeasurableSpace Ω]
         field_simp
         nlinarith
       · exact hneC
-  -- formalizer:proof-end
+  -- HumanLean:proof_end
 )
 end Lemma_3p7

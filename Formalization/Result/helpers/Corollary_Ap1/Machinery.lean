@@ -10,7 +10,7 @@ public section
 
 namespace Corollary_Ap1.Machinery
 
--- formalizer:machinery-begin
+-- HumanLean:machinery_begin
 lemma fourth_sign (a b c d : ℝ) (hp : 0 < a * b * c * d) :
     SignType.sign d = SignType.sign a * SignType.sign b * SignType.sign c := by
   have hs := sign_pos hp
@@ -19,6 +19,6 @@ lemma fourth_sign (a b c d : ℝ) (hp : 0 < a * b * c * d) :
     cases hc : SignType.sign c <;> cases hd : SignType.sign d <;>
     simp_all
 
--- formalizer:machinery-end
+-- HumanLean:machinery_end
 
 end Corollary_Ap1.Machinery

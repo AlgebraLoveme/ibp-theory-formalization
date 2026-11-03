@@ -7,7 +7,7 @@ public section
 
 namespace Lemma_Bp1.Machinery
 
--- formalizer:machinery-begin
+-- HumanLean:machinery_begin
 lemma row_bounds {n : ℕ} (a x e z : Fin n → ℝ)
     (hz : ∀ j, x j - e j ≤ z j ∧ z j ≤ x j + e j) :
     (∑ j, a j * x j) - (∑ j, |a j| * e j) ≤ ∑ j, a j * z j ∧
@@ -17,14 +17,14 @@ lemma row_bounds {n : ℕ} (a x e z : Fin n → ℝ)
     apply Finset.sum_le_sum
     intro j _
     rcases le_total 0 (a j) with h | h
-    · rw [abs_of_nonneg h]; nlinarith [mul_nonneg h (sub_nonneg.mpr (hz j).1)]
-    · rw [abs_of_nonpos h]; nlinarith [mul_nonpos_of_nonpos_of_nonneg h (sub_nonneg.mpr (hz j).2)]
+    · rw [abs_of_nonneg h]; nlinarith [mul_nonneg h (sub_nonneg.mpr (hz j).left)]
+    · rw [abs_of_nonpos h]; nlinarith [mul_nonpos_of_nonpos_of_nonneg h (sub_nonneg.mpr (hz j).right)]
   · rw [← Finset.sum_add_distrib]
     apply Finset.sum_le_sum
     intro j _
     rcases le_total 0 (a j) with h | h
-    · rw [abs_of_nonneg h]; nlinarith [mul_nonneg h (sub_nonneg.mpr (hz j).2)]
-    · rw [abs_of_nonpos h]; nlinarith [mul_nonpos_of_nonpos_of_nonneg h (sub_nonneg.mpr (hz j).1)]
+    · rw [abs_of_nonneg h]; nlinarith [mul_nonneg h (sub_nonneg.mpr (hz j).right)]
+    · rw [abs_of_nonpos h]; nlinarith [mul_nonpos_of_nonpos_of_nonneg h (sub_nonneg.mpr (hz j).left)]
 
 lemma row_extrema {n : ℕ} (a x e : Fin n → ℝ) (he : ∀ j, 0 ≤ e j) :
     sInf ((fun z : Fin n → ℝ => ∑ j, a j * z j) '' {z | ∀ j, x j - e j ≤ z j ∧ z j ≤ x j + e j}) =
@@ -58,12 +58,12 @@ lemma row_extrema {n : ℕ} (a x e : Fin n → ℝ) (he : ∀ j, 0 ≤ e j) :
   · apply IsLeast.csInf_eq
     refine ⟨lower, ?_⟩
     rintro _ ⟨z, hz, rfl⟩
-    exact (row_bounds a x e z hz).1
+    exact (row_bounds a x e z hz).left
   · apply IsGreatest.csSup_eq
     refine ⟨upper, ?_⟩
     rintro _ ⟨z, hz, rfl⟩
-    exact (row_bounds a x e z hz).2
+    exact (row_bounds a x e z hz).right
 
--- formalizer:machinery-end
+-- HumanLean:machinery_end
 
 end Lemma_Bp1.Machinery

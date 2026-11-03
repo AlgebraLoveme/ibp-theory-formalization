@@ -6,8 +6,17 @@ public import Mathlib
 public import Formalization.Result.Theorem_3p2
 public import Formalization.Result.Lemma_Bp2
 public import Formalization.Result.Lemma_3p7
+public import Formalization.ReadableNotation
 
 open Definition
+
+-- Export-only notation: expands to original projections; no new mathematical declarations.
+open scoped
+  ReadableNotation.gaussianWeightConditions
+  ReadableNotation.networkEndpoints
+  ReadableNotation.optimalCoefficients
+  ReadableNotation.optimalLower
+  ReadableNotation.sequentialCoefficients
 
 public section
 
@@ -19,18 +28,18 @@ theorem initialization_depth {Ω : Type*} [MeasurableSpace Ω]
     (μ : Measure Ω) (L : ℕ) (hL : 2 ≤ L) (d : Fin (L + 1) → ℕ)
     (σ : Fin L → ℝ≥0)
     (W : Ω → ∀ k : Fin L, Matrix (Fin (d k.succ)) (Fin (d k.castSucc)) ℝ)
-    (hinit : (gaussian_initialization μ L d σ W (fun _ => 0)).1)
+    (hinit : gaussianWeightConditions(gaussian_initialization μ L d σ W (fun _ => 0)))
     (x e : Fin (d ⟨0, Nat.zero_lt_succ L⟩) → ℝ)
     (he : ∀ j, 0 ≤ e j) (hne : e ≠ 0) :
     let dmin := sInf {r : ℕ | ∃ k : Fin (L + 1), 0 < k.val ∧ k.val < L ∧ d k = r}
     let t := fun n : ℕ => Real.sqrt Real.pi * Real.Gamma (((n : ℝ) + 1) / 2) /
       ((n : ℝ) * Real.Gamma ((n : ℝ) / 2))
-    let p := fun ω => (linear_network L d (W ω)).2.2.2 x e
-    let r := fun ω i => ((p ω).1.2 i - (p ω).1.1 i) / 2
-    let s := fun ω i => ((p ω).2.2 i - (p ω).2.1 i) / 2
+    let p := fun ω => networkEndpoints(linear_network L d (W ω)) x e
+    let r := fun ω i => (optimalUpper(p ω) i - optimalLower(p ω) i) / 2
+    let s := fun ω i => (sequentialUpper(p ω) i - sequentialLower(p ω) i) / 2
     (∀ i, 0 < ∫ ω, s ω i ∂μ) ∧
     (∀ i, (∫ ω, r ω i ∂μ) / (∫ ω, s ω i ∂μ) ≤ t dmin ^ (L / 2)) := (by
-  -- formalizer:proof-begin
+  -- HumanLean:proof_begin
   classical
   -- For L = 2 there is one pair; Lemma 3.7 gives the exact ratio.
   by_cases htwo : L = 2
@@ -50,23 +59,23 @@ theorem initialization_depth {Ω : Type*} [MeasurableSpace Ω]
       rw [hset, csInf_singleton]
     dsimp only at hw ⊢
     rw [hmin]
-    exact ⟨hw.1, fun i => by simpa using le_of_eq (hw.2.1 i)⟩
+    exact ⟨hw.left, fun i => by simpa using le_of_eq (hw.right.left i)⟩
   let t := fun n : ℕ => Real.sqrt Real.pi * Real.Gamma (((n : ℝ) + 1) / 2) /
     ((n : ℝ) * Real.Gamma ((n : ℝ) / 2))
   let dmin := sInf {r : ℕ | ∃ k : Fin (L + 1), 0 < k.val ∧ k.val < L ∧ d k = r}
   let factor := ∏ j : Fin (L / 2), t (d ⟨2 * j.val + 1, by omega⟩)
-  let O := fun ω => (linear_network L d (W ω)).2.1
-  let Q := fun ω => (linear_network L d (W ω)).2.2.1
-  have hd := hinit.2.2.1
+  let O := fun ω => optimalCoefficients(linear_network L d (W ω))
+  let Q := fun ω => sequentialCoefficients(linear_network L d (W ω))
+  have hd := hinit.right.right.left
   -- Theorem 3.2 identifies the two geometric radii with |F|e and Qe.
   have hr (ω : Ω) (i : Fin (d (Fin.last L))) :
-      (((linear_network L d (W ω)).2.2.2 x e).1.2 i -
-        ((linear_network L d (W ω)).2.2.2 x e).1.1 i) / 2 = (O ω).mulVec e i := by
-    exact congrFun (Theorem_3p2.deep_linear_boxes L (by omega) d hd (W ω) x e he).2.2.1 i
+      (optimalUpper(networkEndpoints(linear_network L d (W ω)) x e) i -
+        optimalLower(networkEndpoints(linear_network L d (W ω)) x e) i) / 2 = (O ω).mulVec e i := by
+    exact congrFun (Theorem_3p2.deep_linear_boxes L (by omega) d hd (W ω) x e he).right.right.left i
   have hs (ω : Ω) (i : Fin (d (Fin.last L))) :
-      (((linear_network L d (W ω)).2.2.2 x e).2.2 i -
-        ((linear_network L d (W ω)).2.2.2 x e).2.1 i) / 2 = (Q ω).mulVec e i := by
-    exact congrFun (Theorem_3p2.deep_linear_boxes L (by omega) d hd (W ω) x e he).2.2.2 i
+      (sequentialUpper(networkEndpoints(linear_network L d (W ω)) x e) i -
+        sequentialLower(networkEndpoints(linear_network L d (W ω)) x e) i) / 2 = (Q ω).mulVec e i := by
+    exact congrFun (Theorem_3p2.deep_linear_boxes L (by omega) d hd (W ω) x e he).right.right.right i
   -- Independent Gaussian absolute moments are positive and integrable.
   -- Induction over prefixes factors the next weight from the earlier
   -- product; every intermediate width is positive.
@@ -79,7 +88,7 @@ theorem initialization_depth {Ω : Type*} [MeasurableSpace Ω]
     intro i j
     refine ⟨Machinery.optimal_coefficient_integrable
       μ L d σ W hinit i j, ?_⟩
-    letI := hinit.1
+    letI := hinit.left
     let I := Σ k : Fin L, Fin (d k.succ) × Fin (d k.castSucc)
     let Z : I → Ω → ℝ := fun p ω => W ω p.1 p.2.1 p.2.2
     let P := fun z : I → ℝ => Nat.rec
@@ -100,10 +109,10 @@ theorem initialization_depth {Ω : Type*} [MeasurableSpace Ω]
         IndepFun (fun ω => f (fun p => Z p ω))
           (fun ω => g (P (fun p => Z p ω) k hk a r s)) μ := by
       refine Machinery.independent_coordinate_functions
-        μ Z (fun p => (hinit.2.2.2.2.2 p).aemeasurable) hinit.2.2.2.2.1
+        μ Z (fun p => (hinit.right.right.right.right.right p).aemeasurable) hinit.right.right.right.right.left
         (Finset.univ.filter (fun p => k ≤ p.1.val))
         (Finset.univ.filter (fun p => p.1.val < k)) ?_
-        f (fun z => g (P z k hk a r s)) hf (hg.comp (hreg.1 k hk a r s)) ?_ ?_
+        f (fun z => g (P z k hk a r s)) hf (hg.comp (hreg.left k hk a r s)) ?_ ?_
       · apply Finset.disjoint_left.2
         intro p hp hq
         simp only [Finset.mem_filter, Finset.mem_univ, true_and] at hp hq
@@ -111,106 +120,115 @@ theorem initialization_depth {Ω : Type*} [MeasurableSpace Ω]
       · intro z z' heq
         exact hloc z z' (fun p hp => heq p (by simp [hp]))
       · intro z z' heq
-        exact congrArg g (hreg.2.1 k hk a r s z z' (fun p hp => heq p (by simp [hp])))
+        exact congrArg g (hreg.right.left k hk a r s z z' (fun p hp => heq p (by simp [hp])))
     -- Appending one independent absolute matrix preserves a coefficient
     -- bound. This is the unpaired leftmost layer for odd L.
     have hone (k : ℕ) (hk : k + 1 ≤ L) (u : ℝ)
-        (hu : ∀ (r : Fin (d ⟨k, by omega⟩)) (s : Fin (d ⟨0, by omega⟩)), (∫ ω, |P (fun p => Z p ω) k (by omega) false r s| ∂μ) ≤
-          u * ∫ ω, P (fun p => Z p ω) k (by omega) true r s ∂μ) :
+        (hu :
+          ∀ (r : Fin (d ⟨k, by omega⟩)) (s : Fin (d ⟨0, by omega⟩)),
+            (∫ ω, |P (fun p => Z p ω) k (by omega) false r s| ∂μ) ≤
+              u * ∫ ω, P (fun p => Z p ω) k (by omega) true r s ∂μ) :
         ∀ (r : Fin (d ⟨k + 1, by omega⟩)) (s : Fin (d ⟨0, by omega⟩)),
           (∫ ω, |P (fun p => Z p ω) (k + 1) hk false r s| ∂μ) ≤
-          u * ∫ ω, P (fun p => Z p ω) (k + 1) hk true r s ∂μ := by
-      let A : Ω → Matrix (Fin (d ⟨k + 1, by omega⟩)) (Fin (d ⟨k, by omega⟩)) ℝ :=
-        fun ω => W ω ⟨k, by omega⟩
-      have hA (r : Fin (d ⟨k + 1, by omega⟩)) (s : Fin (d ⟨k, by omega⟩)) := Lemma_3p7.Machinery.gaussian_abs_moment
-        μ (fun ω => A ω r s) (σ ⟨k, by omega⟩) (hinit.2.2.2.1 _) (hinit.2.2.2.2.2 ⟨⟨k, by omega⟩, r, s⟩)
-      have hind (r : Fin (d ⟨k + 1, by omega⟩)) (t : Fin (d ⟨k, by omega⟩))
-          (s : Fin (d ⟨0, by omega⟩)) (a : Bool) (g : ℝ → ℝ) (hg : Measurable g) :
-          IndepFun (fun ω => |A ω r t|)
-            (fun ω => g (P (fun p => Z p ω) k (by omega) a t s)) μ := by
-        refine hsep k (by omega) (fun z => |z ⟨⟨k, by omega⟩, r, t⟩|)
-          (by fun_prop) ?_ a t s g hg
-        intro z z' heq
-        exact congrArg abs (heq _ (by simp))
-      have hb := Machinery.block_expectation_bound
-        μ (fun ω => (A ω).map abs) (fun ω => (A ω).map abs)
-        (fun ω => P (fun p => Z p ω) k (by omega) false)
-        (fun ω => P (fun p => Z p ω) k (by omega) true)
-        (fun ω => (P (fun p => Z p ω) (k + 1) hk false).map abs)
-        (fun r t => (hA r t).1) (fun r t => (hA r t).1)
-        (fun r s => (hreg.2.2 k (by omega) false r s).abs)
-        (hreg.2.2 k (by omega) true)
-        (fun r s => (hreg.2.2 (k + 1) hk false r s).abs)
-        (fun r t s => hind r t s false abs measurable_abs)
-        (fun r t s => hind r t s true id measurable_id)
-        (fun ω r t => abs_nonneg _) ?_ u 1 (fun r t => by simp) hu
-      · simpa only [one_mul] using hb
-      · intro ω r s
-        exact Machinery.absolute_matrix_product_bound
-          (A ω) (P (fun p => Z p ω) k (by omega) false) r s
+            u * ∫ ω, P (fun p => Z p ω) (k + 1) hk true r s ∂μ :=
+        by
+        let A : Ω → Matrix (Fin (d ⟨k + 1, by omega⟩)) (Fin (d ⟨k, by omega⟩)) ℝ := fun ω =>
+          W ω ⟨k, by omega⟩
+        have hA (r : Fin (d ⟨k + 1, by omega⟩)) (s : Fin (d ⟨k, by omega⟩)) :=
+          Lemma_3p7.Machinery.gaussian_abs_moment μ (fun ω => A ω r s)
+            (σ ⟨k, by omega⟩) (hinit.right.right.right.left _)
+            (hinit.right.right.right.right.right ⟨⟨k, by omega⟩, r, s⟩)
+        have hind (r : Fin (d ⟨k + 1, by omega⟩)) (t : Fin (d ⟨k, by omega⟩)) (s : Fin (d ⟨0, by omega⟩))
+          (a : Bool) (g : ℝ → ℝ) (hg : Measurable g) :
+          IndepFun (fun ω => |A ω r t|) (fun ω => g (P (fun p => Z p ω) k (by omega) a t s)) μ :=
+          by
+          refine hsep k (by omega) (fun z => |z ⟨⟨k, by omega⟩, r, t⟩|) (by fun_prop) ?_ a t s g hg
+          intro z z' heq
+          exact congrArg abs (heq _ (by simp))
+        have hb :=
+          Machinery.block_expectation_bound μ
+            (fun ω => (A ω).map abs) (fun ω => (A ω).map abs)
+            (fun ω => P (fun p => Z p ω) k (by omega) false)
+            (fun ω => P (fun p => Z p ω) k (by omega) true)
+            (fun ω => (P (fun p => Z p ω) (k + 1) hk false).map abs) (fun r t => (hA r t).left)
+            (fun r t => (hA r t).left) (fun r s => (hreg.right.right k (by omega) false r s).abs)
+            (hreg.right.right k (by omega) true) (fun r s => (hreg.right.right (k + 1) hk false r s).abs)
+            (fun r t s => hind r t s false abs measurable_abs)
+            (fun r t s => hind r t s true id measurable_id) (fun ω r t => abs_nonneg _) ?_ u 1
+            (fun r t => by simp) hu
+        · simpa only [one_mul] using hb
+        · intro ω r s
+          exact
+            Machinery.absolute_matrix_product_bound (A ω)
+              (P (fun p => Z p ω) k (by omega) false) r s
     -- For two layers, C = |BA| and D = |B||A|. Lemma 3.7 gives
     -- E C = t(d_(k+1)) E D; the triangle inequality and independence
     -- multiply the earlier bound by this scalar (appendix lines 350–360).
     have htwoStep (k : ℕ) (hk : k + 2 ≤ L) (u : ℝ)
-        (hu : ∀ (r : Fin (d ⟨k, by omega⟩)) (s : Fin (d ⟨0, by omega⟩)), (∫ ω, |P (fun p => Z p ω) k (by omega) false r s| ∂μ) ≤
-          u * ∫ ω, P (fun p => Z p ω) k (by omega) true r s ∂μ) :
+        (hu :
+          ∀ (r : Fin (d ⟨k, by omega⟩)) (s : Fin (d ⟨0, by omega⟩)),
+            (∫ ω, |P (fun p => Z p ω) k (by omega) false r s| ∂μ) ≤
+              u * ∫ ω, P (fun p => Z p ω) k (by omega) true r s ∂μ) :
         ∀ (r : Fin (d ⟨k + 2, by omega⟩)) (s : Fin (d ⟨0, by omega⟩)),
           (∫ ω, |P (fun p => Z p ω) (k + 2) hk false r s| ∂μ) ≤
-          (t (d ⟨k + 1, by omega⟩) * u) *
-            ∫ ω, P (fun p => Z p ω) (k + 2) hk true r s ∂μ := by
-      let A : Ω → Matrix (Fin (d ⟨k + 1, by omega⟩)) (Fin (d ⟨k, by omega⟩)) ℝ :=
-        fun ω => W ω ⟨k, by omega⟩
-      let B : Ω → Matrix (Fin (d ⟨k + 2, by omega⟩)) (Fin (d ⟨k + 1, by omega⟩)) ℝ :=
-        fun ω => W ω ⟨k + 1, by omega⟩
-      let C := fun ω => (B ω * A ω).map abs
-      let D := fun ω => (B ω).map abs * (A ω).map abs
-      have hpair (r : Fin (d ⟨k + 2, by omega⟩)) (s : Fin (d ⟨k, by omega⟩)) := Machinery.consecutive_pair_moments
-        μ L d σ W hinit k hk r s
-      have hc (r : Fin (d ⟨k + 2, by omega⟩)) (v : Fin (d ⟨k, by omega⟩))
-          (s : Fin (d ⟨0, by omega⟩)) :
-          IndepFun (fun ω => C ω r v)
-            (fun ω => |P (fun p => Z p ω) k (by omega) false v s|) μ := by
-        refine hsep k (by omega)
-          (fun z => |∑ a, z ⟨⟨k + 1, by omega⟩, r, a⟩ * z ⟨⟨k, by omega⟩, a, v⟩|)
-          (by apply Measurable.abs; apply Finset.measurable_sum; intro a _; fun_prop) ?_ false v s abs measurable_abs
-        intro z z' heq
-        apply congrArg abs
-        apply Finset.sum_congr rfl
-        intro a _
-        rw [heq ⟨⟨k + 1, by omega⟩, r, a⟩ (by simp), heq ⟨⟨k, by omega⟩, a, v⟩ (by simp)]
-      have hdq (r : Fin (d ⟨k + 2, by omega⟩)) (v : Fin (d ⟨k, by omega⟩))
-          (s : Fin (d ⟨0, by omega⟩)) :
-          IndepFun (fun ω => D ω r v)
-            (fun ω => P (fun p => Z p ω) k (by omega) true v s) μ := by
-        refine hsep k (by omega)
-          (fun z => ∑ a, |z ⟨⟨k + 1, by omega⟩, r, a⟩| * |z ⟨⟨k, by omega⟩, a, v⟩|)
-          (by apply Finset.measurable_sum; intro a _; fun_prop) ?_ true v s id measurable_id
-        intro z z' heq
-        apply Finset.sum_congr rfl
-        intro a _
-        rw [heq ⟨⟨k + 1, by omega⟩, r, a⟩ (by simp), heq ⟨⟨k, by omega⟩, a, v⟩ (by simp)]
-      have hbound (ω : Ω) (r : Fin (d ⟨k + 2, by omega⟩)) (s : Fin (d ⟨0, by omega⟩)) : |P (fun p => Z p ω) (k + 2) hk false r s| ≤
-          (C ω * (P (fun p => Z p ω) k (by omega) false).map abs) r s := by
-        change |(B ω * (A ω * P (fun p => Z p ω) k (by omega) false)) r s| ≤ _
-        rw [← Matrix.mul_assoc]
-        exact Machinery.absolute_matrix_product_bound
-          (B ω * A ω) (P (fun p => Z p ω) k (by omega) false) r s
-      have hnext ω : D ω * P (fun p => Z p ω) k (by omega) true =
-          P (fun p => Z p ω) (k + 2) hk true := by
-        change ((B ω).map abs * (A ω).map abs) * P (fun p => Z p ω) k (by omega) true =
-          (B ω).map abs * ((A ω).map abs * P (fun p => Z p ω) k (by omega) true)
-        exact Matrix.mul_assoc _ _ _
-      have hb := Machinery.block_expectation_bound
-        μ C D (fun ω => P (fun p => Z p ω) k (by omega) false)
-        (fun ω => P (fun p => Z p ω) k (by omega) true)
-        (fun ω => (P (fun p => Z p ω) (k + 2) hk false).map abs)
-        (fun r v => (hpair r v).1) (fun r v => (hpair r v).2.1)
-        (fun r s => (hreg.2.2 k (by omega) false r s).abs)
-        (hreg.2.2 k (by omega) true)
-        (fun r s => (hreg.2.2 (k + 2) hk false r s).abs)
-        hc hdq (fun ω r v => abs_nonneg _) hbound u (t (d ⟨k + 1, by omega⟩))
-        (fun r v => (hpair r v).2.2.2) hu
-      simpa only [hnext] using hb
+            (t (d ⟨k + 1, by omega⟩) * u) * ∫ ω, P (fun p => Z p ω) (k + 2) hk true r s ∂μ :=
+        by
+        let A : Ω → Matrix (Fin (d ⟨k + 1, by omega⟩)) (Fin (d ⟨k, by omega⟩)) ℝ := fun ω =>
+          W ω ⟨k, by omega⟩
+        let B : Ω → Matrix (Fin (d ⟨k + 2, by omega⟩)) (Fin (d ⟨k + 1, by omega⟩)) ℝ := fun ω =>
+          W ω ⟨k + 1, by omega⟩
+        let C := fun ω => (B ω * A ω).map abs
+        let D := fun ω => (B ω).map abs * (A ω).map abs
+        have hpair (r : Fin (d ⟨k + 2, by omega⟩)) (s : Fin (d ⟨k, by omega⟩)) :=
+          Machinery.consecutive_pair_moments μ L d σ W hinit k
+            hk r s
+        have hc (r : Fin (d ⟨k + 2, by omega⟩)) (v : Fin (d ⟨k, by omega⟩)) (s : Fin (d ⟨0, by omega⟩)) :
+          IndepFun (fun ω => C ω r v) (fun ω => |P (fun p => Z p ω) k (by omega) false v s|) μ :=
+          by
+          refine
+            hsep k (by omega) (fun z => |∑ a, z ⟨⟨k + 1, by omega⟩, r, a⟩ * z ⟨⟨k, by omega⟩, a, v⟩|)
+              (by apply Measurable.abs; apply Finset.measurable_sum; intro a _; fun_prop) ?_ false v s abs
+              measurable_abs
+          intro z z' heq
+          apply congrArg abs
+          apply Finset.sum_congr rfl
+          intro a _
+          rw [heq ⟨⟨k + 1, by omega⟩, r, a⟩ (by simp), heq ⟨⟨k, by omega⟩, a, v⟩ (by simp)]
+        have hdq (r : Fin (d ⟨k + 2, by omega⟩)) (v : Fin (d ⟨k, by omega⟩)) (s : Fin (d ⟨0, by omega⟩)) :
+          IndepFun (fun ω => D ω r v) (fun ω => P (fun p => Z p ω) k (by omega) true v s) μ :=
+          by
+          refine
+            hsep k (by omega) (fun z => ∑ a, |z ⟨⟨k + 1, by omega⟩, r, a⟩| * |z ⟨⟨k, by omega⟩, a, v⟩|)
+              (by apply Finset.measurable_sum; intro a _; fun_prop) ?_ true v s id measurable_id
+          intro z z' heq
+          apply Finset.sum_congr rfl
+          intro a _
+          rw [heq ⟨⟨k + 1, by omega⟩, r, a⟩ (by simp), heq ⟨⟨k, by omega⟩, a, v⟩ (by simp)]
+        have hbound (ω : Ω) (r : Fin (d ⟨k + 2, by omega⟩)) (s : Fin (d ⟨0, by omega⟩)) :
+          |P (fun p => Z p ω) (k + 2) hk false r s| ≤
+            (C ω * (P (fun p => Z p ω) k (by omega) false).map abs) r s :=
+          by
+          change |(B ω * (A ω * P (fun p => Z p ω) k (by omega) false)) r s| ≤ _
+          rw [← Matrix.mul_assoc]
+          exact
+            Machinery.absolute_matrix_product_bound (B ω * A ω)
+              (P (fun p => Z p ω) k (by omega) false) r s
+        have hnext ω : D ω * P (fun p => Z p ω) k (by omega) true = P (fun p => Z p ω) (k + 2) hk true :=
+          by
+          change
+            ((B ω).map abs * (A ω).map abs) * P (fun p => Z p ω) k (by omega) true =
+              (B ω).map abs * ((A ω).map abs * P (fun p => Z p ω) k (by omega) true)
+          exact Matrix.mul_assoc _ _ _
+        have hb :=
+          Machinery.block_expectation_bound μ C D
+            (fun ω => P (fun p => Z p ω) k (by omega) false)
+            (fun ω => P (fun p => Z p ω) k (by omega) true)
+            (fun ω => (P (fun p => Z p ω) (k + 2) hk false).map abs) (fun r v => (hpair r v).left)
+            (fun r v => (hpair r v).right.left) (fun r s => (hreg.right.right k (by omega) false r s).abs)
+            (hreg.right.right k (by omega) true) (fun r s => (hreg.right.right (k + 2) hk false r s).abs)
+            hc hdq (fun ω r v => abs_nonneg _) hbound u (t (d ⟨k + 1, by omega⟩))
+            (fun r v => (hpair r v).right.right.right) hu
+        simpa only [hnext] using hb
     -- Iterating the two-layer step gives the product of pair factors.
     have heven : ∀ m (hm : 2 * m ≤ L) (r : Fin (d ⟨2 * m, by omega⟩))
         (s : Fin (d ⟨0, by omega⟩)),
@@ -264,17 +282,17 @@ theorem initialization_depth {Ω : Type*} [MeasurableSpace Ω]
   have hQmean i : (∫ ω, (Q ω).mulVec e i ∂μ) =
       ∑ j, (∫ ω, Q ω i j ∂μ) * e j := by
     simp only [Matrix.mulVec, dotProduct]
-    rw [integral_finset_sum Finset.univ (fun j _ => (hQ i j).1.mul_const (e j))]
+    rw [integral_finset_sum Finset.univ (fun j _ => (hQ i j).left.mul_const (e j))]
     simp only [integral_mul_const]
   have hOmean i : (∫ ω, (O ω).mulVec e i ∂μ) =
       ∑ j, (∫ ω, O ω i j ∂μ) * e j := by
     simp only [Matrix.mulVec, dotProduct]
-    rw [integral_finset_sum Finset.univ (fun j _ => (hO i j).1.mul_const (e j))]
+    rw [integral_finset_sum Finset.univ (fun j _ => (hO i j).left.mul_const (e j))]
     simp only [integral_mul_const]
   have hpos i : 0 < ∫ ω, (Q ω).mulVec e i ∂μ := by
     rw [hQmean]
     exact Machinery.positive_weighted_sum
-      _ e (fun j => (hQ i j).2) he hne
+      _ e (fun j => (hQ i j).right) he hne
   -- Lemma B.2 says t = 1/g is decreasing. Bound each of the floor(L/2)
   -- pair factors by t(dmin), then divide by the positive expected radius.
   have hfactor : factor ≤ t dmin ^ (L / 2) :=
@@ -286,7 +304,7 @@ theorem initialization_depth {Ω : Type*} [MeasurableSpace Ω]
   rw [hOmean, hQmean, Finset.mul_sum]
   apply Finset.sum_le_sum
   intro j _
-  simpa only [mul_assoc] using mul_le_mul_of_nonneg_right (hO i j).2 (he j)
-  -- formalizer:proof-end
+  simpa only [mul_assoc] using mul_le_mul_of_nonneg_right (hO i j).right (he j)
+  -- HumanLean:proof_end
 )
 end Corollary_3p8

@@ -4,12 +4,20 @@ public import Formalization.Definition
 public import Formalization.Result.Lemma_3p7
 public import Formalization.Result.Lemma_Bp1
 public import Mathlib
+public import Formalization.ReadableNotation
+
+-- Export-only notation: expands to original projections; no new mathematical declarations.
+open scoped
+  ReadableNotation.boxEndpoints
+  ReadableNotation.boxRadius
+  ReadableNotation.optimalRadius
+  ReadableNotation.radiusRates
 
 public section
 
 namespace Corollary_Ap2.Machinery
 
--- formalizer:machinery-begin
+-- HumanLean:machinery_begin
 lemma sqrt_deviation_bound (u a : ℝ) (hu : 0 ≤ u) (ha : 0 < a) :
     |Real.sqrt u - Real.sqrt a| ≤ |u - a| / Real.sqrt a := by
   have hs := Real.sqrt_pos.2 ha
@@ -63,7 +71,7 @@ lemma gaussian_row_even_half {Ω : Type*} [MeasurableSpace Ω]
     aemeasurable_pi_lambda _ (fun j => (hZ j).aemeasurable)
   have hm := Axioms.external_gaussian_moments μ d Z hZ hInd
   have hid : ProbabilityTheory.IdentDistrib (fun ω j => Z j ω)
-      (fun ω j => -Z j ω) μ μ := ⟨hz, hz.neg, hm.2.2.2.1⟩
+      (fun ω j => -Z j ω) μ μ := ⟨hz, hz.neg, hm.right.right.right.left⟩
   have hp := hid.comp (show Measurable (fun z : Fin d → ℝ =>
       (∑ j, x j * z j, φ z)) by fun_prop)
   have hsym : ProbabilityTheory.IdentDistrib
@@ -72,7 +80,7 @@ lemma gaussian_row_even_half {Ω : Type*} [MeasurableSpace Ω]
     have heven' : ∀ z, φ (fun j => -z j) = φ z := heven
     simpa only [Function.comp_def, mul_neg, Finset.sum_neg_distrib, heven'] using hp
   apply halfspace_even_integral μ _ _ (by fun_prop) hint _ hsym
-  have hn := hm.2.2.1 x hx 0
+  have hn := hm.right.right.left x hx 0
   simpa only [MeasureTheory.ae_iff, not_not] using hn
 
 lemma gaussian_random_dot_ne_zero {Ω : Type*} [MeasurableSpace Ω]
@@ -86,7 +94,7 @@ lemma gaussian_random_dot_ne_zero {Ω : Type*} [MeasurableSpace Ω]
     ∀ᵐ ω ∂μ, (∑ j, X ω j * Z j ω) ≠ 0 := by
   have hz : AEMeasurable (fun ω j => Z j ω) μ :=
     aemeasurable_pi_lambda _ (fun j => (hZ j).aemeasurable)
-  have hzero := (Axioms.external_gaussian_moments μ d Z hZ hInd).2.2.1
+  have hzero := (Axioms.external_gaussian_moments μ d Z hZ hInd).right.right.left
   have hxm : ∀ᵐ x ∂(μ.map X), x ≠ 0 :=
     (MeasureTheory.ae_map_iff hX (by measurability)).mpr hXne
   have hprod : ∀ᵐ p : (Fin d → ℝ) × (Fin d → ℝ)
@@ -181,7 +189,7 @@ lemma relu_row_on_small_box {d : ℕ} (a x e z : Fin d → ℝ)
 lemma box_endpoints_congr {d m : ℕ} (x e : Fin d → ℝ)
     (f g : (Fin d → ℝ) → Fin m → ℝ)
     (hfg : ∀ z, (∀ j, x j - e j ≤ z j ∧ z j ≤ x j + e j) → f z = g z) :
-    (Definition.boxes x e f).2.1 = (Definition.boxes x e g).2.1 := by
+    boxEndpoints(Definition.boxes x e f) = boxEndpoints(Definition.boxes x e g) := by
   apply Prod.ext <;> funext i
   · change sInf _ = sInf _
     congr 1
@@ -193,9 +201,9 @@ lemma box_endpoints_congr {d m : ℕ} (x e : Fin d → ℝ)
 lemma relu_box_endpoints {d m : ℕ} (A : Matrix (Fin m) (Fin d) ℝ)
     (x e : Fin d → ℝ)
     (hm : ∀ i, (∑ j, |A i j| * e j) < |A.mulVec x i|) :
-    (Definition.boxes x e (fun z i => max 0 (A.mulVec z i))).2.1 =
-      (Definition.boxes x e (fun z =>
-        Matrix.mulVec (fun i j => (if 0 < A.mulVec x i then 1 else 0) * A i j) z)).2.1 := by
+    boxEndpoints(Definition.boxes x e (fun z i => max 0 (A.mulVec z i))) =
+      boxEndpoints(Definition.boxes x e (fun z =>
+        Matrix.mulVec (fun i j => (if 0 < A.mulVec x i then 1 else 0) * A i j) z)) := by
   apply box_endpoints_congr
   intro z hz
   funext i
@@ -203,13 +211,13 @@ lemma relu_box_endpoints {d m : ℕ} (A : Matrix (Fin m) (Fin d) ℝ)
 
 lemma linear_box_endpoints {d m : ℕ} (A : Matrix (Fin m) (Fin d) ℝ)
     (x e : Fin d → ℝ) (he : ∀ j, 0 ≤ e j) :
-    (Definition.boxes x e (fun z => A.mulVec z)).2.1 =
+    boxEndpoints(Definition.boxes x e (fun z => A.mulVec z)) =
       (A.mulVec x - (A.map abs).mulVec e, A.mulVec x + (A.map abs).mulVec e) := by
   apply Prod.ext <;> funext i
   · exact (Lemma_Bp1.Machinery.row_extrema
-      (A i) x e he).1
+      (A i) x e he).left
   · exact (Lemma_Bp1.Machinery.row_extrema
-      (A i) x e he).2
+      (A i) x e he).right
 
 lemma relu_geometric_radii {d n m : ℕ}
     (A : Matrix (Fin n) (Fin d) ℝ) (B : Matrix (Fin m) (Fin n) ℝ)
@@ -217,10 +225,10 @@ lemma relu_geometric_radii {d n m : ℕ}
     (hm : ∀ i, (∑ j, |A i j| * e j) < |A.mulVec x i|) :
     let C : Matrix (Fin n) (Fin d) ℝ :=
       fun i j => (if 0 < A.mulVec x i then 1 else 0) * A i j
-    let p := (Definition.boxes x e (fun z i => max 0 (A.mulVec z i))).2.1
-    let q := (Definition.boxes (fun i => (p.2 i + p.1 i) / 2)
-      (fun i => (p.2 i - p.1 i) / 2) (fun z => B.mulVec z)).2.1
-    ((Definition.boxes x e (fun z => B.mulVec (fun i => max 0 (A.mulVec z i)))).2.2.1.2,
+    let p := boxEndpoints(Definition.boxes x e (fun z i => max 0 (A.mulVec z i)))
+    let q := boxEndpoints(Definition.boxes (fun i => (p.2 i + p.1 i) / 2)
+      (fun i => (p.2 i - p.1 i) / 2) (fun z => B.mulVec z))
+    (boxRadius(Definition.boxes x e (fun z => B.mulVec (fun i => max 0 (A.mulVec z i)))),
       (q.2 - q.1) / 2) =
       ((B * C).map abs |>.mulVec e, (B.map abs).mulVec ((C.map abs).mulVec e)) := by
   classical
@@ -283,11 +291,11 @@ lemma relu_radius_functions_eq (d : Fin 3 → ℕ)
   have h := relu_geometric_radii (W 0) (W 1) x (fun _ => ε) (fun _ => hε) hm
   let f₀ := fun z : Fin (d 0) → ℝ => fun i => max 0 ((W 0).mulVec z i + 0)
   let f₁ := fun z : Fin (d 1) → ℝ => fun i => (W 1).mulVec z i + 0
-  let p := (Definition.boxes (fun i => ((x i + ε) + (x i - ε)) / 2)
-    (fun i => ((x i + ε) - (x i - ε)) / 2) f₀).2.1
-  let q := (Definition.boxes (fun i => (p.2 i + p.1 i) / 2)
-    (fun i => (p.2 i - p.1 i) / 2) f₁).2.1
-  change ((Definition.boxes x (fun _ => ε) (fun z => f₁ (f₀ z))).2.2.1.2,
+  let p := boxEndpoints(Definition.boxes (fun i => ((x i + ε) + (x i - ε)) / 2)
+    (fun i => ((x i + ε) - (x i - ε)) / 2) f₀)
+  let q := boxEndpoints(Definition.boxes (fun i => (p.2 i + p.1 i) / 2)
+    (fun i => (p.2 i - p.1 i) / 2) f₁)
+  change (boxRadius(Definition.boxes x (fun _ => ε) (fun z => f₁ (f₀ z))),
     (q.2 - q.1) / 2) = _
   simpa [q, p, f₀, f₁, hc, hr] using h
 
@@ -297,7 +305,7 @@ lemma relu_local_rates (d : Fin 3 → ℕ)
     let C : Matrix (Fin (d 1)) (Fin (d 0)) ℝ :=
       fun i j => (if 0 < (W 0).mulVec x i then 1 else 0) * W 0 i j
     let B : Matrix (Fin (d 2)) (Fin (d 1)) ℝ := W 1
-    (Definition.relu_local_radii 2 d W (fun _ => 0) x).2.2.2.1 =
+    radiusRates(Definition.relu_local_radii 2 d W (fun _ => 0) x) =
       (((B * C).map abs).mulVec (fun _ => 1),
         (B.map abs).mulVec ((C.map abs).mulVec (fun _ => 1))) := by
   classical
@@ -348,10 +356,10 @@ lemma relu_local_rates (d : Fin 3 → ℕ)
       simpa using ((hasDerivAt_id (0 : ℝ)).mul_const c).hasDerivWithinAt
     exact (hder.congr_of_eventuallyEq hg hg0).derivWithin (uniqueDiffWithinAt_Ioi 0)
   apply Prod.ext <;> funext i
-  · exact hd (fun ε => (f ε).1 i) (r i)
+  · exact hd (fun ε => optimalRadius(f ε) i) (r i)
       (heq.mono (fun ε h => congrFun (congrArg Prod.fst h) i))
       (congrFun (congrArg Prod.fst hzero) i)
-  · exact hd (fun ε => (f ε).2 i) (s i)
+  · exact hd (fun ε => sequentialRadius(f ε) i) (s i)
       (heq.mono (fun ε h => congrFun (congrArg Prod.snd h) i))
       (congrFun (congrArg Prod.snd hzero) i)
 
@@ -372,7 +380,7 @@ lemma gaussian_random_row_even_half {Ω : Type*} [MeasurableSpace Ω]
     aemeasurable_pi_lambda _ (fun j => (hZ j).aemeasurable)
   have hm := Axioms.external_gaussian_moments μ d Z hZ hInd
   have hid : ProbabilityTheory.IdentDistrib (fun ω j => Z j ω)
-      (fun ω j => -Z j ω) μ μ := ⟨hz, hz.neg, hm.2.2.2.1⟩
+      (fun ω j => -Z j ω) μ μ := ⟨hz, hz.neg, hm.right.right.right.left⟩
   have hp := ((ProbabilityTheory.IdentDistrib.refl hX).prodMk hid hXZ hXZ.neg_right).comp
     (show Measurable (fun p : (Fin d → ℝ) × (Fin d → ℝ) =>
       (∑ j, p.1 j * p.2 j, φ p.2)) by fun_prop)
@@ -396,12 +404,12 @@ lemma gated_gaussian_path_mean {Ω : Type*} [MeasurableSpace Ω]
       (fun ω => |Y ω| * (if 0 < ∑ k, x k * Z k ω then |Z j ω| else 0)) μ ∧
     (∫ ω, |Y ω| * (if 0 < ∑ k, x k * Z k ω then |Z j ω| else 0) ∂μ) =
       1 / Real.pi := by
-  have hm := (Axioms.external_gaussian_moments μ d Z hZ hInd).1 j
+  have hm := (Axioms.external_gaussian_moments μ d Z hZ hInd).left j
   have hy := (Axioms.external_gaussian_moments μ 1 (fun _ => Y) (fun _ => hY)
-    ProbabilityTheory.iIndepFun.of_subsingleton).1 0
+    ProbabilityTheory.iIndepFun.of_subsingleton).left 0
   have hg : MeasureTheory.Integrable
       (fun ω => if 0 < ∑ k, x k * Z k ω then |Z j ω| else 0) μ :=
-    hm.1.indicator₀ (show MeasureTheory.NullMeasurableSet
+    hm.left.indicator₀ (show MeasureTheory.NullMeasurableSet
       {ω | 0 < ∑ k, x k * Z k ω} μ from
       nullMeasurableSet_lt aemeasurable_const (by fun_prop))
   have hi := hYZ.comp measurable_abs (show Measurable
@@ -410,10 +418,10 @@ lemma gated_gaussian_path_mean {Ω : Type*} [MeasurableSpace Ω]
         (measurableSet_lt measurable_const (by fun_prop)) measurable_const))
   simp only [Function.comp_def] at hi
   have hmean := gaussian_row_even_half μ d Z hZ hInd x hx (fun z => |z j|)
-    (by fun_prop) (by intro z; exact abs_neg _) hm.1
-  refine ⟨hi.integrable_mul hy.1 hg, ?_⟩
-  erw [hi.integral_fun_mul_eq_mul_integral hy.1.aestronglyMeasurable hg.aestronglyMeasurable,
-    hmean, hy.2.2.2.1, hm.2.2.2.1]
+    (by fun_prop) (by intro z; exact abs_neg _) hm.left
+  refine ⟨hi.integrable_mul hy.left hg, ?_⟩
+  erw [hi.integral_fun_mul_eq_mul_integral hy.left.aestronglyMeasurable hg.aestronglyMeasurable,
+    hmean, hy.right.right.right.left, hm.right.right.right.left]
   have hs := Real.sq_sqrt (show 0 ≤ 2 / Real.pi by positivity)
   have hfrac : 2 / Real.pi = 2 * (1 / Real.pi) := by ring
   nlinarith only [hs, hfrac]
@@ -436,9 +444,9 @@ lemma random_gated_gaussian_path_mean {Ω : Type*} [MeasurableSpace Ω]
     aemeasurable_pi_lambda _ (fun j => (hZ j).aemeasurable)
   have hm := Axioms.external_gaussian_moments μ d Z hZ hInd
   have hy := (Axioms.external_gaussian_moments μ 1 (fun _ => Y) (fun _ => hY)
-    ProbabilityTheory.iIndepFun.of_subsingleton).1 0
+    ProbabilityTheory.iIndepFun.of_subsingleton).left 0
   have hid : ProbabilityTheory.IdentDistrib (fun ω j => Z j ω)
-      (fun ω j => -Z j ω) μ μ := ⟨hz, hz.neg, hm.2.2.2.1⟩
+      (fun ω j => -Z j ω) μ μ := ⟨hz, hz.neg, hm.right.right.right.left⟩
   have hp := (ProbabilityTheory.IdentDistrib.refl hY.aemeasurable).prodMk hid hYZ hYZ.neg_right
   have hpX := (ProbabilityTheory.IdentDistrib.refl hX).prodMk hp hXjoint
     (hXjoint.comp measurable_id (show Measurable (fun p : ℝ × (Fin d → ℝ) =>
@@ -449,7 +457,7 @@ lemma random_gated_gaussian_path_mean {Ω : Type*} [MeasurableSpace Ω]
   simp only [Function.comp_def, Pi.neg_apply, mul_neg, Finset.sum_neg_distrib, abs_neg] at hsign
   have hi := hYZ.comp measurable_abs (show Measurable (fun z : Fin d → ℝ => |z j|) by fun_prop)
   simp only [Function.comp_def] at hi
-  have hv := hi.integrable_mul hy.1 (hm.1 j).1
+  have hv := hi.integrable_mul hy.left (hm.left j).left
   have hdot : AEMeasurable (fun ω => ∑ k, X ω k * Z k ω) μ := by fun_prop
   have hXZ := hXjoint.comp measurable_id measurable_snd
   have hne := gaussian_random_dot_ne_zero μ d Z hZ hInd X hX hXZ hXne
@@ -457,8 +465,8 @@ lemma random_gated_gaussian_path_mean {Ω : Type*} [MeasurableSpace Ω]
     (show AEMeasurable (fun _ : Ω => (0 : ℝ)) μ from aemeasurable_const) hdot)
   refine ⟨hg, ?_⟩
   erw [halfspace_even_integral μ _ _ hdot hv hne hsign]
-  erw [hi.integral_fun_mul_eq_mul_integral hy.1.aestronglyMeasurable (hm.1 j).1.aestronglyMeasurable,
-    hy.2.2.2.1, (hm.1 j).2.2.2.1]
+  erw [hi.integral_fun_mul_eq_mul_integral hy.left.aestronglyMeasurable (hm.left j).left.aestronglyMeasurable,
+    hy.right.right.right.left, (hm.left j).right.right.right.left]
   have hs := Real.sq_sqrt (show 0 ≤ 2 / Real.pi by positivity)
   have hfrac : 2 / Real.pi = 2 * (1 / Real.pi) := by ring
   nlinarith only [hs, hfrac]
@@ -483,7 +491,7 @@ lemma independent_normal_linear_mean {Ω : Type*} [MeasurableSpace Ω]
     (fun p : (Fin n → ℝ) × (Fin n → ℝ) => |∑ j, p.1 j * p.2 j|) by fun_prop)
   have hzint (j : Fin n) : MeasureTheory.Integrable (Z j) μ := by
     apply (MeasureTheory.integrable_norm_iff (hZ j).aemeasurable.aestronglyMeasurable).mp
-    simpa only [Real.norm_eq_abs] using (hm.1 j).1
+    simpa only [Real.norm_eq_abs] using (hm.left j).left
   have hp : MeasureTheory.Integrable
       (fun ω : Ω × Ω => |∑ j, A j ω.1 * Z j ω.2|) (μ.prod μ) :=
     (MeasureTheory.integrable_finset_sum Finset.univ
@@ -496,7 +504,7 @@ lemma independent_normal_linear_mean {Ω : Type*} [MeasurableSpace Ω]
       apply MeasureTheory.integral_congr_ae
       exact Filter.Eventually.of_forall (fun ω =>
         (Lemma_3p7.Machinery.linear_abs_moment
-          μ n Z hZ hInd (fun j => A j ω)).2)
+          μ n Z hZ hInd (fun j => A j ω)).right)
     _ = _ := MeasureTheory.integral_mul_const _ _
 
 lemma independent_square_root_average_bound {Ω : Type*} [MeasurableSpace Ω]
@@ -564,10 +572,10 @@ lemma gated_square_root_average_bound {Ω : Type*} [MeasurableSpace Ω]
       (n : ℝ)) ∂μ) - Real.sqrt (1 / 2)| ≤
       Real.sqrt ((5 / 4) / (n : ℝ)) / Real.sqrt (1 / 2) := by
   let Y := fun k ω => if 0 < ∑ l, x l * Z k l ω then Z k j ω ^ 2 else 0
-  have hm k := (Axioms.external_gaussian_moments μ d (Z k) (hZ k) (hirow k)).1 j
+  have hm k := (Axioms.external_gaussian_moments μ d (Z k) (hZ k) (hirow k)).left j
   have hg k : MeasureTheory.NullMeasurableSet {ω | 0 < ∑ l, x l * Z k l ω} μ :=
     nullMeasurableSet_lt aemeasurable_const (by fun_prop)
-  have hY k : MeasureTheory.Integrable (Y k) μ := (hm k).2.1.indicator₀ (hg k)
+  have hY k : MeasureTheory.Integrable (Y k) μ := (hm k).right.left.indicator₀ (hg k)
   have hsquare k : (fun ω => Y k ω ^ 2) =
       (fun ω => if 0 < ∑ l, x l * Z k l ω then Z k j ω ^ 4 else 0) := by
     funext ω
@@ -575,16 +583,16 @@ lemma gated_square_root_average_bound {Ω : Type*} [MeasurableSpace Ω]
     split_ifs <;> ring
   have hY2 k : MeasureTheory.Integrable (fun ω => Y k ω ^ 2) μ := by
     rw [hsquare]
-    exact (hm k).2.2.1.indicator₀ (hg k)
+    exact (hm k).right.right.left.indicator₀ (hg k)
   have hmean k : (∫ ω, Y k ω ∂μ) = (1 / 2 : ℝ) := by
     have h := gaussian_row_even_half μ d (Z k) (hZ k) (hirow k) x hx
-      (fun z => z j ^ 2) (by fun_prop) (by intro z; simp) (hm k).2.1
-    simpa only [(hm k).2.2.2.2.1] using h
+      (fun z => z j ^ 2) (by fun_prop) (by intro z; simp) (hm k).right.left
+    simpa only [(hm k).right.right.right.right.left] using h
   have hsecond k : (∫ ω, Y k ω ^ 2 ∂μ) = (3 / 2 : ℝ) := by
     rw [hsquare]
     have h := gaussian_row_even_half μ d (Z k) (hZ k) (hirow k) x hx
-      (fun z => z j ^ 4) (by fun_prop) (by intro z; change (-z j)^4 = _; ring) (hm k).2.2.1
-    simpa only [(hm k).2.2.2.2.2] using h
+      (fun z => z j ^ 4) (by fun_prop) (by intro z; change (-z j)^4 = _; ring) (hm k).right.right.left
+    simpa only [(hm k).right.right.right.right.right] using h
   have hmeas : Measurable (fun z : Fin d → ℝ => if 0 < ∑ l, x l * z l then z j ^ 2 else 0) :=
     ((measurable_pi_apply j).pow_const 2).ite
       (measurableSet_lt measurable_const (by fun_prop)) measurable_const
@@ -603,13 +611,13 @@ lemma gaussian_square_root_average_bound {Ω : Type*} [MeasurableSpace Ω]
     (hInd : ProbabilityTheory.iIndepFun Z μ) :
     |(∫ ω, Real.sqrt ((∑ k, Z k ω ^ 2) / (n : ℝ)) ∂μ) - 1| ≤
       Real.sqrt (2 / (n : ℝ)) := by
-  have hm := (Axioms.external_gaussian_moments μ n Z hZ hInd).1
+  have hm := (Axioms.external_gaussian_moments μ n Z hZ hInd).left
   have h := independent_square_root_average_bound μ n hn (fun k ω => Z k ω ^ 2)
-    1 3 (by norm_num) (fun k => (hm k).2.1)
-    (fun k => by simpa only [← pow_mul] using (hm k).2.2.1)
+    1 3 (by norm_num) (fun k => (hm k).right.left)
+    (fun k => by simpa only [← pow_mul] using (hm k).right.right.left)
     (fun k => Filter.Eventually.of_forall (fun ω => sq_nonneg _))
-    (fun k => (hm k).2.2.2.2.1)
-    (fun k => by simpa only [← pow_mul] using (hm k).2.2.2.2.2)
+    (fun k => (hm k).right.right.right.right.left)
+    (fun k => by simpa only [← pow_mul] using (hm k).right.right.right.right.right)
     (fun k l hkl => (hInd.indepFun hkl).comp (measurable_id.pow_const 2) (measurable_id.pow_const 2))
   norm_num at h ⊢
   exact h
@@ -631,10 +639,10 @@ lemma gated_normal_sum_bound {Ω : Type*} [MeasurableSpace Ω]
       Real.sqrt ((5/4) / (n : ℝ)) / Real.sqrt (1/2) := by
   let A := fun k ω => if 0 < ∑ l, x l * Z k l ω then Z k j ω else 0
   have hA k : MeasureTheory.Integrable (A k) μ := by
-    have hm := (Axioms.external_gaussian_moments μ d (Z k) (hZ k) (hirow k)).1 j
+    have hm := (Axioms.external_gaussian_moments μ d (Z k) (hZ k) (hirow k)).left j
     have hzint : MeasureTheory.Integrable (Z k j) μ := by
       apply (MeasureTheory.integrable_norm_iff (hZ k j).aemeasurable.aestronglyMeasurable).mp
-      simpa only [Real.norm_eq_abs] using hm.1
+      simpa only [Real.norm_eq_abs] using hm.left
     exact hzint.indicator₀ (show MeasureTheory.NullMeasurableSet {ω | 0 < ∑ l, x l * Z k l ω} μ from
       nullMeasurableSet_lt aemeasurable_const (by fun_prop))
   have hmeas : Measurable (fun z : Fin n → Fin d → ℝ =>
@@ -645,7 +653,7 @@ lemma gated_normal_sum_bound {Ω : Type*} [MeasurableSpace Ω]
       (measurableSet_lt measurable_const (by fun_prop)) measurable_const
   have hm := independent_normal_linear_mean μ n A Y hA hY hiY
     (hYZ.symm.comp hmeas measurable_id)
-  refine ⟨hm.1, ?_⟩
+  refine ⟨hm.left, ?_⟩
   have hb := gated_square_root_average_bound μ n d hn Z hZ hirow hrows x hx j
   have hsquare (ω : Ω) : (∑ k, A k ω ^ 2) =
       ∑ k, if 0 < ∑ l, x l * Z k l ω then Z k j ω ^ 2 else 0 := by
@@ -656,7 +664,7 @@ lemma gated_normal_sum_bound {Ω : Type*} [MeasurableSpace Ω]
   simp_rw [← hsquare, Real.sqrt_div' _ (Nat.cast_nonneg n)] at hb
   rw [MeasureTheory.integral_div] at hb
   change |(∫ ω, |∑ k, A k ω * Y k ω| ∂μ) / _ - _| ≤ _
-  rw [hm.2]
+  rw [hm.right]
   have hc : Real.sqrt (2 / Real.pi) ≠ 0 := ne_of_gt (Real.sqrt_pos.2 (by positivity))
   have heq (v : ℝ) : v * Real.sqrt (2 / Real.pi) /
       (Real.sqrt (n : ℝ) * Real.sqrt (2 / Real.pi)) = v / Real.sqrt (n : ℝ) := by
@@ -739,12 +747,12 @@ lemma random_gated_normal_sum_bound {Ω : Type*} [MeasurableSpace Ω]
   have hG : MeasureTheory.Integrable (fun ω => G (V ω)) μ := by
     apply MeasureTheory.integrable_finset_sum Finset.univ
     intro k _
-    have hzi := (Axioms.external_gaussian_moments μ d (Z k) (hZ k) (hirow k)).1 j
-    have hyi := (Axioms.external_gaussian_moments μ n Y hY hiY).1 k
+    have hzi := (Axioms.external_gaussian_moments μ d (Z k) (hZ k) (hirow k)).left j
+    have hyi := (Axioms.external_gaussian_moments μ n Y hY hiY).left k
     have hi := hYZ.symm.comp
       (show Measurable (fun z : Fin n → Fin d → ℝ => |z k j|) by fun_prop)
       (show Measurable (fun y : Fin n → ℝ => |y k|) by fun_prop)
-    exact hi.integrable_mul hzi.1 hyi.1
+    exact hi.integrable_mul hzi.left hyi.left
   have hb : ∀ x v, |f (x,v)| ≤ G v := by
     intro x v
     dsimp [f, G]
@@ -758,7 +766,7 @@ lemma random_gated_normal_sum_bound {Ω : Type*} [MeasurableSpace Ω]
       positivity
   exact independent_parameter_bound μ X V hX hv hXW f hf G hG hb
     (fun x => x ≠ 0) hXne _ _ _
-    (fun x hx => (gated_normal_sum_bound μ n d hn Z Y hZ hY hirow hiY hrows hYZ x hx j).2)
+    (fun x hx => (gated_normal_sum_bound μ n d hn Z Y hZ hY hirow hiY hrows hYZ x hx j).right)
 
 lemma finite_average_bound (d : ℕ) (hd : 0 < d) (v : Fin d → ℝ)
     (a b : ℝ) (hv : ∀ j, |v j - a| ≤ b) :
@@ -788,6 +796,6 @@ lemma radius_ratio_normalization (r n d s g h : ℝ)
   field_simp
   rw [Real.sq_sqrt Real.pi_pos.le]
 
--- formalizer:machinery-end
+-- HumanLean:machinery_end
 
 end Corollary_Ap2.Machinery

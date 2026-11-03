@@ -9,7 +9,7 @@ public section
 
 namespace Theorem_3p4.Machinery
 
--- formalizer:machinery-begin
+-- HumanLean:machinery_begin
 lemma sum_mul_path_pos {n : ℕ} (a : Fin n → ℝ) (k : Fin n)
     (hne : a k ≠ 0)
     (hs : (∀ t, 0 ≤ a t) ∨ (∀ t, a t ≤ 0)) :
@@ -32,6 +32,6 @@ lemma network_product (d : Fin 3 → ℕ)
   change B * (A * (1 : Matrix (Fin (d 0)) (Fin (d 0)) ℝ)) = _
   rw [Matrix.mul_one]
 
--- formalizer:machinery-end
+-- HumanLean:machinery_end
 
 end Theorem_3p4.Machinery

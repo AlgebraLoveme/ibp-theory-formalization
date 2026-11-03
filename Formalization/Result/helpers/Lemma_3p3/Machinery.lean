@@ -3,12 +3,18 @@ public import Formalization.Axioms
 public import Formalization.Definition
 public import Formalization.Result.Lemma_Bp1
 public import Mathlib
+public import Formalization.ReadableNotation
+
+-- Export-only notation: expands to original projections; no new mathematical declarations.
+open scoped
+  ReadableNotation.optimalCoefficients
+  ReadableNotation.sequentialCoefficients
 
 public section
 
 namespace Lemma_3p3.Machinery
 
--- formalizer:machinery-begin
+-- HumanLean:machinery_begin
 lemma endpoints_eq {n : ℕ} (a b : (Fin n → ℝ) × (Fin n → ℝ))
     (hc : (a.2 + a.1) / 2 = (b.2 + b.1) / 2)
     (hr : (a.2 - a.1) / 2 = (b.2 - b.1) / 2) : a = b := by
@@ -23,8 +29,8 @@ lemma network_coefficients (d : Fin 3 → ℕ)
     (W : ∀ k : Fin 2, Matrix (Fin (d k.succ)) (Fin (d k.castSucc)) ℝ) :
     let A : Matrix (Fin (d 1)) (Fin (d 0)) ℝ := W 0
     let B : Matrix (Fin (d 2)) (Fin (d 1)) ℝ := W 1
-    (Definition.linear_network 2 d W).2.1 = (B * A).map abs ∧
-    (Definition.linear_network 2 d W).2.2.1 = B.map abs * A.map abs := by
+    optimalCoefficients(Definition.linear_network 2 d W) = (B * A).map abs ∧
+    sequentialCoefficients(Definition.linear_network 2 d W) = B.map abs * A.map abs := by
   let A : Matrix (Fin (d 1)) (Fin (d 0)) ℝ := W 0
   let B : Matrix (Fin (d 2)) (Fin (d 1)) ℝ := W 1
   change (B * (A * (1 : Matrix (Fin (d 0)) (Fin (d 0)) ℝ))).map abs = _ ∧
@@ -56,6 +62,6 @@ lemma nonpos_of_positive_sum_zero {n : ℕ} (a : Fin n → ℝ)
   have hk := hz k (Finset.mem_univ k)
   exact (le_max_left (a k) 0).trans (le_of_eq hk)
 
--- formalizer:machinery-end
+-- HumanLean:machinery_end
 
 end Lemma_3p3.Machinery

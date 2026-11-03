@@ -28,7 +28,7 @@ theorem sign_determination (n h h' : ℕ) (hn : 0 < n) (hh : 0 < h) (hh' : 0 < h
       SignType.sign (linear_network.F(linear_network 2 ![n,h',n] V) i s)) :
     ∀ i j, SignType.sign (linear_network.F(linear_network 2 ![n,h,n] W) i j) =
       SignType.sign (linear_network.F(linear_network 2 ![n,h',n] V) i j) := (by
-  -- formalizer:proof-begin
+  -- HumanLean:proof_begin
   have hdW : ∀ k : Fin 3, 0 < (![n,h,n] k) := by
     intro k
     fin_cases k <;> assumption
@@ -66,6 +66,6 @@ theorem sign_determination (n h h' : ℕ) (hn : 0 < n) (hh : 0 < h) (hh' : 0 < h
   rw [Machinery.fourth_sign _ _ _ _ pW,
       Machinery.fourth_sign _ _ _ _ pV,
       hrow s, hrow j, hcol i]
-  -- formalizer:proof-end
+  -- HumanLean:proof_end
 )
 end Corollary_Ap1
